@@ -1,0 +1,460 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block seo_title %}{{ article.seo_title|default:article.title }}{% endblock %}
+{% block seo_description %}{{ article.seo_description|default:article.summary }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ article.seo_title|default:article.title }}{% endblock %}
+{% block og_description %}{{ article.seo_description|default:article.summary }}{% endblock %}
+
+{% block extra_meta %}
+    {% if article.display_image %}
+        <meta property="og:image" content="{{ article.display_image }}">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="675">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:image" content="{{ article.display_image }}">
+    {% endif %}
+    <meta property="article:published_time" content="{{ article.published_at|date:'c' }}">
+    <meta property="article:modified_time" content="{{ article.updated_at|date:'c' }}">
+    <meta name="keywords" content="{{ article.tags|join:', ' }}">
+{% endblock %}
+
+{% block structured_data %}
+    <script type="application/ld+json">{{ news_schema_json|safe }}</script>
+    {% if faq_schema_json %}
+        <script type="application/ld+json">{{ faq_schema_json|safe }}</script>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- Breadcrumbs -->
+    <nav class="flex items-center gap-2 text-xs text-slate-500 mb-5 overflow-x-auto whitespace-nowrap">
+        <a href="{% url 'news:home' %}" class="hover:text-rose-600 font-semibold"><i class="fa-solid fa-house mr-1"></i>Ana Sayfa</a>
+        <i class="fa-solid fa-angle-right text-[10px] text-slate-400"></i>
+        {% if article.category %}
+            <a href="{{ article.category.get_absolute_url }}" class="hover:text-rose-600 font-semibold">{{ article.category.name }}</a>
+            <i class="fa-solid fa-angle-right text-[10px] text-slate-400"></i>
+        {% endif %}
+        <span class="text-slate-800 font-bold truncate max-w-md">{{ article.title }}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+        <!-- ARTICLE MAIN COLUMN (8 COLS) -->
+        <article class="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-8 space-y-6">
+
+                <!-- Top Meta & Google Trends Live Stats Badges -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        {% if article.is_breaking %}
+                            <span class="bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-lg uppercase tracking-wider flex items-center gap-1.5">
+                                <span class="h-2 w-2 rounded-full bg-white animate-ping"></span> SON DAKİKA
+                            </span>
+                        {% endif %}
+                        {% if article.category %}
+                            <a href="{{ article.category.get_absolute_url }}" class="bg-slate-900 text-white text-xs font-bold px-3 py-1 rounded-lg hover:bg-slate-800 transition">
+                                {{ article.category.name }}
+                            </a>
+                        {% endif %}
+                        <span class="bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold px-3 py-1 rounded-lg">
+                            <i class="fa-solid fa-hashtag mr-0.5"></i> {{ article.focus_keyword }}
+                        </span>
+                    </div>
+
+                    {% if article.trending_topic %}
+                        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold px-3 py-1 rounded-lg flex items-center gap-2">
+                            <i class="fa-brands fa-google text-emerald-600"></i>
+                            <span>{{ article.trending_topic.geo_display_badge }} Trend #{{ article.trending_topic.rank }} • {{ article.trending_topic.search_volume_display }} Arama (+%{{ article.trending_topic.growth_rate }})</span>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Headline (H1) -->
+                <h1 class="text-2xl sm:text-4xl font-black text-slate-950 leading-tight tracking-tight">
+                    {{ article.title }}
+                </h1>
+
+                <!-- Spot / Lead Summary -->
+                <p class="text-base sm:text-lg font-semibold text-slate-600 leading-relaxed border-l-4 border-rose-600 pl-4 py-1 bg-slate-50/70 rounded-r-xl">
+                    {{ article.summary }}
+                </p>
+
+                <!-- VIRAL 1-CLICK WHATSAPP / TELEGRAM / TWITTER SHARE BAR (For Turkish Mobile Traffic) -->
+                <div class="flex flex-wrap items-center justify-between gap-3 py-3 px-4 bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                        <i class="fa-solid fa-share-nodes text-rose-600"></i>
+                        <span>Haberi Paylaş:</span>
+                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a
+                            href="https://api.whatsapp.com/send?text={{ article.title|urlencode }}%20-%20{{ request.build_absolute_uri|urlencode }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm"
+                        >
+                            <i class="fa-brands fa-whatsapp text-sm"></i>
+                            <span>WhatsApp</span>
+                        </a>
+                        <a
+                            href="https://t.me/share/url?url={{ request.build_absolute_uri|urlencode }}&text={{ article.title|urlencode }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm"
+                        >
+                            <i class="fa-brands fa-telegram text-sm"></i>
+                            <span>Telegram</span>
+                        </a>
+                        <a
+                            href="https://twitter.com/intent/tweet?text={{ article.title|urlencode }}&url={{ request.build_absolute_uri|urlencode }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm"
+                        >
+                            <i class="fa-brands fa-x-twitter text-sm"></i>
+                            <span>X (Twitter)</span>
+                        </a>
+                        <button
+                            type="button"
+                            onclick="navigator.clipboard.writeText(window.location.href); this.innerHTML='<i class=\'fa-solid fa-check text-emerald-600\'></i> Kopyalandı!';"
+                            class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg transition flex items-center gap-1.5"
+                        >
+                            <i class="fa-regular fa-copy"></i>
+                            <span>Linki Kopyala</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Author, Date, Views, Reading Time & SEO Score Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-4 py-3.5 px-4 bg-slate-50 rounded-xl border border-slate-200/70 text-xs text-slate-500">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-full bg-rose-600 text-white flex items-center justify-center font-black">
+                            TO
+                        </div>
+                        <div>
+                            <div class="font-bold text-slate-900">TrendOdak Gündem Masası</div>
+                            <div>Güncelleme: {{ article.updated_at|date:"d F Y H:i" }} ({{ article.published_at|timesince }} önce)</div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 font-semibold">
+                        <span class="bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700">
+                            <i class="fa-regular fa-clock mr-1 text-rose-600"></i>{{ article.reading_time }} dk okuma
+                        </span>
+                        <span class="bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700">
+                            <i class="fa-regular fa-eye mr-1 text-blue-600"></i>{{ article.views_count }}
+                        </span>
+                        <span class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-extrabold" title="Teknik SEO Puanı">
+                            <i class="fa-solid fa-check-double mr-1"></i>SEO {{ article.seo_score }}/100
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Featured High-Res Image / Branded News Card (1200x675) -->
+                {% if article.display_image %}
+                    <figure class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 relative shadow-md">
+                        <img
+                            src="{{ article.display_image }}"
+                            alt="{{ article.image_alt }}"
+                            onerror="this.onerror=null;this.src='{{ article.featured_image_url|default:'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80' }}';"
+                            class="w-full max-h-[500px] object-cover"
+                        >
+                        <figcaption class="bg-slate-950 text-slate-300 text-xs px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-camera text-rose-500"></i>
+                                <span>{{ article.focus_keyword|upper }} — Google Discover 1200x675 Özel Haber Kartı</span>
+                                {% if article.is_indexed_pinged %}
+                                    <span class="bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold">
+                                        <i class="fa-solid fa-bolt mr-1"></i>Anlık İndeks Aktif
+                                    </span>
+                                {% endif %}
+                            </span>
+                            <div class="flex items-center gap-3">
+                                {% if article.youtube_short_video_url %}
+                                    <a href="#youtube-short-player" class="text-red-400 hover:text-red-300 font-bold">
+                                        <i class="fa-brands fa-youtube mr-1"></i>Video Short İzle (0:{{ article.youtube_short_duration|stringformat:"02d" }})
+                                    </a>
+                                {% endif %}
+                                {% if article.instagram_image_url %}
+                                    <a href="{{ article.instagram_image_url }}" target="_blank" class="text-pink-400 hover:text-pink-300 font-bold">
+                                        <i class="fa-brands fa-instagram mr-1"></i>Instagram Postu (1080x1080)
+                                    </a>
+                                {% endif %}
+                                {% if article.watermarked_image_url %}
+                                    <a href="{{ article.watermarked_image_url }}" target="_blank" class="text-rose-400 hover:text-rose-300 font-bold">
+                                        <i class="fa-solid fa-download mr-1"></i>Haber Kartını İndir
+                                    </a>
+                                {% endif %}
+                                {% if article.image_source %}
+                                    <span class="text-slate-400 font-semibold">Kaynak: {{ article.image_source }}</span>
+                                {% endif %}
+                            </div>
+                        </figcaption>
+                    </figure>
+                {% endif %}
+
+                <!-- Key Takeaways Box (Öne Çıkan Başlıklar) -->
+                {% if article.key_points %}
+                    <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-5 sm:p-6 shadow-md">
+                        <div class="flex items-center gap-2 text-rose-400 font-extrabold text-xs uppercase tracking-wider mb-3">
+                            <i class="fa-solid fa-bolt"></i>
+                            <span>HABERİN ÖZETİ & ÖNE ÇIKAN DETAYLAR</span>
+                        </div>
+                        <ul class="space-y-2.5 text-sm text-slate-200">
+                            {% for kp in article.key_points %}
+                                <li class="flex items-start gap-2.5">
+                                    <i class="fa-solid fa-circle-check text-emerald-400 mt-1 shrink-0"></i>
+                                    <span class="leading-relaxed">{{ kp }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+
+                <!-- YOUTUBE SHORTS 9:16 EMBEDDED VIDEO HABER PLAYER -->
+                {% if article.youtube_short_video_url %}
+                    <section id="youtube-short-player" class="rounded-2xl bg-slate-950 text-white p-5 sm:p-6 border border-slate-800 shadow-lg">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                            <div class="md:col-span-5 flex justify-center">
+                                <div class="w-full max-w-[260px] aspect-[9/16] rounded-2xl overflow-hidden bg-black border-2 border-rose-600/60 shadow-xl">
+                                    <video
+                                        src="{{ article.youtube_short_video_url }}?v={{ article.updated_at|date:'U' }}"
+                                        poster="{% if article.youtube_short_poster_url %}{{ article.youtube_short_poster_url }}?v={{ article.updated_at|date:'U' }}{% else %}{{ article.featured_image_url }}{% endif %}"
+                                        controls
+                                        playsinline
+                                        preload="metadata"
+                                        class="w-full h-full object-cover"
+                                    ></video>
+                                </div>
+                            </div>
+                            <div class="md:col-span-7 space-y-3.5">
+                                <div class="inline-flex items-center gap-2 bg-red-600 text-white text-[11px] font-black px-3 py-1 rounded-full">
+                                    <i class="fa-brands fa-youtube text-sm"></i>
+                                    <span>YOUTUBE SHORTS • SESLİ VİDEO HABER (9:16 HD)</span>
+                                </div>
+                                <h2 class="text-xl font-black text-white leading-snug">
+                                    Bu Haberi Kısa Video (Shorts) Olarak İzleyin
+                                </h2>
+                                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                    {{ article.summary|truncatechars:220 }}
+                                </p>
+                                <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                                    {% if article.youtube_short_url %}
+                                        <a href="{{ article.youtube_short_url }}" target="_blank" rel="noopener" class="bg-red-600 hover:bg-red-500 text-white text-xs font-black px-4 py-2.5 rounded-xl transition flex items-center gap-2 shadow">
+                                            <i class="fa-brands fa-youtube text-base"></i>
+                                            <span>YouTube Kanalımızda İzle</span>
+                                        </a>
+                                    {% endif %}
+                                    <a href="{{ article.youtube_short_video_url }}" download class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2">
+                                        <i class="fa-solid fa-download text-amber-400"></i>
+                                        <span>Short Videoyu İndir (MP4)</span>
+                                    </a>
+                                    <a href="{% url 'news:shorts_gallery' %}" class="text-rose-400 hover:text-rose-300 text-xs font-bold px-2 py-2">
+                                        Tüm Shorts Videoları →
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                {% endif %}
+
+                <!-- IN-ARTICLE GOLD AD SLOT (Highest CTR Placement) -->
+                {% if site_settings.ads_enabled %}
+                    {% if site_settings.in_article_ad_code %}
+                        <div class="my-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 flex justify-center overflow-hidden">
+                            {{ site_settings.in_article_ad_code|safe }}
+                        </div>
+                    {% elif site_settings.show_demo_ads %}
+                        <div class="my-4 p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-indigo-950 text-white border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <span class="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase shrink-0">HABER İÇİ REKLAM</span>
+                                <span class="text-xs font-bold text-slate-200">Google AdSense Haber İçi (In-Article) Yüksek Tıklama Oranlı Reklam Alanı</span>
+                            </div>
+                            <a href="{{ site_settings.affiliate_cta_url|default:'#' }}" target="_blank" rel="nofollow sponsored" class="text-xs font-extrabold text-amber-400 hover:underline shrink-0">
+                                İncele →
+                            </a>
+                        </div>
+                    {% endif %}
+                {% endif %}
+
+                <!-- Main Structured Article Body -->
+                <div class="article-prose pt-2">
+                    {{ article.content_html|safe }}
+                </div>
+
+                <!-- BELOW-ARTICLE NATIVE AD SLOT (Taboola / MGID / Admatic / AdSense Multiplex) -->
+                {% if site_settings.ads_enabled and site_settings.footer_native_ad_code %}
+                    <div class="pt-4 border-t border-slate-200">
+                        {{ site_settings.footer_native_ad_code|safe }}
+                    </div>
+                {% endif %}
+
+                <!-- FAQ Section (Sıkça Sorulan Sorular - Google Rich Snippet Uyumlu) -->
+                {% if article.faq_items %}
+                    <section class="pt-6 border-t border-slate-200 space-y-4">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-circle-question"></i>
+                            </span>
+                            <div>
+                                <h2 class="text-lg font-black text-slate-900">Sıkça Sorulan Sorular (SSS)</h2>
+                                <p class="text-xs text-slate-500">Google Trends Türkiye'de kullanıcıların en çok aradığı sorular ve yanıtları</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            {% for faq in article.faq_items %}
+                                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                                    <h3 class="text-sm font-extrabold text-slate-900 flex items-start gap-2">
+                                        <span class="text-rose-600">S:</span>
+                                        <span>{{ faq.question }}</span>
+                                    </h3>
+                                    <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed pl-5">
+                                        {{ faq.answer }}
+                                    </p>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endif %}
+
+                <!-- Google Trends Related Queries & Tags -->
+                {% if article.trending_topic.related_queries or article.tags %}
+                    <section class="pt-6 border-t border-slate-200">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
+                            <i class="fa-brands fa-google text-rose-600 mr-1"></i>
+                            Google Trends İlgili Aramalar & SEO Anahtar Kelimeleri
+                        </h3>
+                        <div class="flex flex-wrap gap-2">
+                            {% for tag in article.trending_topic.related_queries|default:article.tags|slice:":20" %}
+                                <a href="{% url 'news:search' %}?q={{ tag|urlencode }}" class="text-xs bg-slate-100 hover:bg-rose-600 text-slate-700 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-magnifying-glass text-[10px] mr-1 opacity-70"></i>{{ tag }}
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endif %}
+
+                <!-- News Sources & References -->
+                {% if article.source_references %}
+                    <section class="pt-6 border-t border-slate-200">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
+                            <i class="fa-solid fa-newspaper text-slate-600 mr-1"></i>
+                            Basın Yansımaları & Doğrulanan Haber Kaynakları
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {% for ref in article.source_references %}
+                                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs flex items-start gap-2.5">
+                                    <i class="fa-solid fa-check-circle text-emerald-600 mt-0.5"></i>
+                                    <div class="min-w-0">
+                                        <span class="font-bold text-slate-900 block">{{ ref.name }}</span>
+                                        <span class="text-slate-500 truncate block">{{ ref.title }}</span>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endif %}
+
+            </div>
+        </article>
+
+        <!-- RIGHT SIDEBAR (4 COLS) -->
+        <aside class="lg:col-span-4 space-y-6">
+
+            <!-- Live Trend Metadata Card -->
+            {% if article.trending_topic %}
+                <div class="bg-slate-950 text-white rounded-2xl p-5 shadow-md border border-slate-800 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-brands fa-google text-rose-500 text-lg"></i>
+                            <h3 class="text-sm font-extrabold">Google Trends Analizi</h3>
+                        </div>
+                        <span class="bg-emerald-500/20 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full">Türkiye (TR)</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Trend Sırası</div>
+                            <div class="text-xl font-black text-white mt-0.5">#{{ article.trending_topic.rank }}</div>
+                        </div>
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Arama Hacmi</div>
+                            <div class="text-xl font-black text-emerald-400 mt-0.5">{{ article.trending_topic.search_volume_display }}</div>
+                        </div>
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Yükseliş İvmesi</div>
+                            <div class="text-lg font-black text-amber-400 mt-0.5">+%{{ article.trending_topic.growth_rate }}</div>
+                        </div>
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">SEO Skoru</div>
+                            <div class="text-lg font-black text-rose-400 mt-0.5">{{ article.seo_score }}/100</div>
+                        </div>
+                    </div>
+
+                    <div class="text-[11px] text-slate-400 flex items-center justify-between pt-1">
+                        <span>Üretim Motoru:</span>
+                        <span class="text-slate-200 font-semibold">{{ article.generation_engine }}</span>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Live Google Trends Sidebar List -->
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                <div class="bg-slate-900 text-white p-4 flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold flex items-center gap-2">
+                        <i class="fa-solid fa-fire text-rose-500"></i>
+                        <span>Şu Anda Trend Olanlar</span>
+                    </h3>
+                    <a href="{% url 'news:trends_live' %}" class="text-[11px] text-rose-400 hover:underline font-bold">Tümü</a>
+                </div>
+                <div class="divide-y divide-slate-100">
+                    {% for t in sidebar_trends %}
+                        <a href="{% url 'news:trend_go_or_generate' t.id %}" class="p-3 hover:bg-rose-50/50 transition flex items-center justify-between gap-2 group">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-5 h-5 rounded bg-slate-100 text-slate-700 font-black text-[11px] flex items-center justify-center shrink-0">
+                                    {{ t.rank }}
+                                </span>
+                                <span class="text-xs font-bold text-slate-800 group-hover:text-rose-600 truncate">{{ t.keyword }}</span>
+                            </div>
+                            <span class="text-[11px] font-extrabold text-emerald-600 shrink-0">{{ t.search_volume_display }}</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Related Articles -->
+            {% if related_articles %}
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                    <h3 class="text-sm font-black text-slate-900 uppercase border-b border-slate-100 pb-2.5">
+                        İlgili Diğer Trend Haberler
+                    </h3>
+                    <div class="space-y-4">
+                        {% for rel in related_articles %}
+                            <a href="{{ rel.get_absolute_url }}" class="flex items-center gap-3 group">
+                                <img
+                                    src="{{ rel.featured_image_url }}"
+                                    alt="{{ rel.image_alt }}"
+                                    onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=400&q=80';"
+                                    class="w-20 h-14 rounded-lg object-cover shrink-0 bg-slate-100"
+                                >
+                                <div class="min-w-0">
+                                    <span class="text-[10px] font-bold text-rose-600 uppercase block">{{ rel.focus_keyword }}</span>
+                                    <h4 class="text-xs font-bold text-slate-900 group-hover:text-rose-600 transition line-clamp-2 leading-snug">
+                                        {{ rel.title }}
+                                    </h4>
+                                </div>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+        </aside>
+
+    </div>
+</div>
+{% endblock %}

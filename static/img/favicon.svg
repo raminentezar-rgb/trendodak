@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Dark Obsidian Rounded Box with Crimson Bottom Border (Logo #4 Style) -->
+  <rect width="64" height="64" rx="16" fill="#e11d48"/>
+  <rect width="64" height="58" rx="15" fill="#090d16"/>
+
+  <!-- Bold White 'T' on Left -->
+  <path d="M10 19H29V25.5H23V45H16V25.5H10V19Z" fill="#ffffff"/>
+
+  <!-- Crimson Broadcast News Globe as Letter 'O' on Right -->
+  <g transform="translate(42, 32)">
+    <circle cx="0" cy="0" r="12.5" stroke="#f43f5e" stroke-width="3"/>
+    <ellipse cx="0" cy="0" rx="6.2" ry="12.5" stroke="#f43f5e" stroke-width="2.2"/>
+    <line x1="-12.5" y1="0" x2="12.5" y2="0" stroke="#f43f5e" stroke-width="2.2"/>
+    <path d="M-10.2 -6.5C-5 -4.8 5 -4.8 10.2 -6.5" stroke="#f43f5e" stroke-width="1.8" fill="none"/>
+    <path d="M-10.2 6.5C-5 4.8 5 4.8 10.2 6.5" stroke="#f43f5e" stroke-width="1.8" fill="none"/>
+  </g>
+</svg>

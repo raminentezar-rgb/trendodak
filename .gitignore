@@ -1,0 +1,40 @@
+# Security & Local Secrets (NEVER commit live tokens, API keys, or SQLite DB!)
+.env
+.env.*
+!.env.example
+db.sqlite3
+db.sqlite3-journal
+db.sqlite3-shm
+db.sqlite3-wal
+*.sqlite3
+*.key
+*.pem
+*client_secret*.json
+*service_account*.json
+
+# Generated Media, Videos, Audio & Static Build Output
+media/
+staticfiles/
+.runtime_locks/
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.tmp

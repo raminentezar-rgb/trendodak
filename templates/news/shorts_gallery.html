@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block seo_title %}Video Haberler & YouTube Shorts (9:16 Dikey Haberler) — TRENDODAK{% endblock %}
+{% block seo_description %}TRENDODAK son dakika Türkiye ve dünya gündemi kısa videoları (YouTube Shorts 9:16 formatında sesli video haberler).{% endblock %}
+
+{% block content %}
+<div class="bg-slate-950 min-h-screen text-white py-8">
+    <div class="max-w-7xl mx-auto px-4 space-y-8">
+
+        <!-- Header Banner -->
+        <div class="bg-gradient-to-r from-rose-700 via-red-700 to-slate-900 rounded-3xl p-6 sm:p-8 shadow-xl border border-rose-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="space-y-2">
+                <div class="inline-flex items-center gap-2 bg-white text-rose-700 text-xs font-black px-3 py-1 rounded-full">
+                    <i class="fa-brands fa-youtube text-base"></i>
+                    <span>YOUTUBE SHORTS • 9:16 DİKEY VİDEO HABER</span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-black">TrendOdak Kısa Video Haberler (Shorts)</h1>
+                <p class="text-xs sm:text-sm text-rose-100 max-w-2xl">
+                    Türkiye ve dünyadaki en sıcak gündem başlıkları otomatik olarak sesli 1080x1920 dikey YouTube Shorts videosuna dönüştürülür.
+                </p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                <span class="bg-slate-950/70 border border-white/15 px-4 py-2.5 rounded-xl text-xs font-extrabold">
+                    <i class="fa-solid fa-film text-amber-400 mr-1.5"></i>{{ short_articles|length }} Video Yayında
+                </span>
+                {% if request.user.is_staff %}
+                    <a href="{% url 'news:panel_dashboard' %}" class="bg-white hover:bg-slate-100 text-slate-950 text-xs font-black px-4 py-2.5 rounded-xl transition">
+                        <i class="fa-solid fa-wand-magic-sparkles text-rose-600 mr-1"></i> Shorts Stüdyosu
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Featured 16:9 Daily Evening News Bulletin ("Günün Özeti" — 4,000 Watch Hours & High RPM) -->
+        {% if latest_digest %}
+        <div class="bg-slate-900 rounded-3xl border border-indigo-500/40 overflow-hidden shadow-2xl grid grid-cols-1 lg:grid-cols-12">
+            <div class="lg:col-span-8 bg-black relative aspect-video">
+                <video
+                    src="{{ latest_digest.video_url }}?v={{ latest_digest.updated_at|date:'U' }}"
+                    poster="{{ latest_digest.thumbnail_url }}?v={{ latest_digest.updated_at|date:'U' }}"
+                    controls
+                    playsinline
+                    preload="metadata"
+                    class="w-full h-full object-contain"
+                ></video>
+            </div>
+            <div class="lg:col-span-4 p-6 flex flex-col justify-between space-y-4">
+                <div class="space-y-2.5">
+                    <div class="inline-flex items-center gap-2 bg-indigo-600/20 text-indigo-300 border border-indigo-500/40 text-[11px] font-black px-3 py-1 rounded-full">
+                        <i class="fa-solid fa-tv"></i>
+                        <span>16:9 FULL HD ANA HABER BÜLTENİ</span>
+                    </div>
+                    <h2 class="text-lg font-black text-white leading-snug">{{ latest_digest.title }}</h2>
+                    {% if latest_digest.chapters_json %}
+                        <div class="space-y-1.5 pt-2 border-t border-slate-800">
+                            <div class="text-[11px] font-extrabold text-amber-400 uppercase">Bülten Bölümleri (Chapters):</div>
+                            {% for ch in latest_digest.chapters_json %}
+                                <div class="text-xs text-slate-300 flex items-start gap-2">
+                                    <span class="font-mono text-[11px] text-rose-400 font-bold shrink-0">{{ ch.time }}</span>
+                                    <span class="line-clamp-1">{{ ch.title }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="flex items-center gap-2 pt-3 border-t border-slate-800">
+                    {% if latest_digest.youtube_watch_url %}
+                        <a href="{{ latest_digest.youtube_watch_url }}" target="_blank" rel="noopener" class="flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-black py-2.5 px-4 rounded-xl text-center transition">
+                            <i class="fa-brands fa-youtube mr-1"></i> YouTube'da İzle
+                        </a>
+                    {% endif %}
+                    <a href="{{ latest_digest.video_url }}" download class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition">
+                        <i class="fa-solid fa-download mr-1"></i> Full HD MP4
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 9:16 Vertical Shorts Video Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {% for art in short_articles %}
+                <div class="bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-xl flex flex-col group">
+                    <!-- Vertical 9:16 Video Player -->
+                    <div class="relative aspect-[9/16] bg-black overflow-hidden">
+                        <video
+                            src="{{ art.youtube_short_video_url }}?v={{ art.updated_at|date:'U' }}"
+                            poster="{% if art.youtube_short_poster_url %}{{ art.youtube_short_poster_url }}?v={{ art.updated_at|date:'U' }}{% else %}{{ art.featured_image_url }}{% endif %}"
+                            controls
+                            playsinline
+                            preload="metadata"
+                            class="w-full h-full object-cover"
+                        ></video>
+                        <div class="absolute top-3 left-3 pointer-events-none flex items-center gap-1.5">
+                            <span class="bg-rose-600/95 text-white text-[10px] font-black px-2.5 py-1 rounded-lg shadow flex items-center gap-1">
+                                <i class="fa-brands fa-youtube"></i> SHORTS
+                            </span>
+                            {% if art.youtube_short_duration %}
+                                <span class="bg-slate-950/85 text-white text-[10px] font-bold px-2 py-1 rounded-lg">
+                                    0:{{ art.youtube_short_duration|stringformat:"02d" }}
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Card Info Footer -->
+                    <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 text-[11px] mb-1">
+                                <span class="text-rose-400 font-extrabold uppercase truncate">#{{ art.focus_keyword }}</span>
+                                <span class="text-slate-400 shrink-0">{{ art.published_at|timesince }} önce</span>
+                            </div>
+                            <h2 class="text-sm font-extrabold text-white group-hover:text-rose-400 transition line-clamp-2 leading-snug">
+                                <a href="{{ art.get_absolute_url }}">{{ art.title }}</a>
+                            </h2>
+                        </div>
+
+                        <div class="pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2">
+                            <a href="{{ art.get_absolute_url }}" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2 rounded-xl text-center transition">
+                                Haberi Oku
+                            </a>
+                            {% if art.youtube_short_url %}
+                                <a href="{{ art.youtube_short_url }}" target="_blank" rel="noopener" class="bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold px-3 py-2 rounded-xl transition flex items-center gap-1">
+                                    <i class="fa-brands fa-youtube"></i> İzle
+                                </a>
+                            {% else %}
+                                <a href="{{ art.youtube_short_video_url }}" download class="bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 text-xs font-bold px-3 py-2 rounded-xl transition" title="MP4 İndir">
+                                    <i class="fa-solid fa-download"></i>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="col-span-full bg-slate-900 rounded-3xl p-12 text-center border border-slate-800 space-y-3">
+                    <i class="fa-brands fa-youtube text-5xl text-rose-600"></i>
+                    <p class="text-slate-300 font-bold">Henüz üretilmiş kısa video haber bulunmuyor.</p>
+                    <p class="text-xs text-slate-400">Yeni haberler üretildiğinde otomatik olarak 9:16 YouTube Shorts videoları burada listelenir.</p>
+                </div>
+            {% endfor %}
+        </div>
+
+    </div>
+</div>
+{% endblock %}

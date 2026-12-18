@@ -1,0 +1,1586 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block seo_title %}Yönetim & Google Trends Otomasyon Paneli — TRENDHABER TÜRKİYE{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8 space-y-8 {% if panel_lang == 'fa' %}font-persian{% endif %}" {% if panel_lang == 'fa' %}dir="rtl"{% endif %}>
+
+    <!-- TOP ADMIN BAR: LANGUAGE SWITCHER (TR / FA) & LOGOUT -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-5 py-3 shadow-sm">
+        <div class="flex items-center gap-2.5 text-xs font-bold text-slate-700">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            {% if panel_lang == 'fa' %}
+                <span>وارد شده به عنوان مدیر سیستم: <strong class="text-slate-950">{{ request.user.username }}</strong> (این صفحه فقط برای ادمین قابل مشاهده است)</span>
+            {% else %}
+                <span>Yönetici Oturumu: <strong class="text-slate-950">{{ request.user.username }}</strong> (Bu panel yalnızca yöneticilere özeldir)</span>
+            {% endif %}
+        </div>
+
+        <div class="flex items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-bold">
+                <a href="{% url 'news:panel_dashboard' %}?lang=tr" class="px-3 py-1 rounded-lg transition {% if panel_lang != 'fa' %}bg-slate-900 text-white shadow-sm{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+                    🇹🇷 Türkçe
+                </a>
+                <a href="{% url 'news:panel_dashboard' %}?lang=fa" class="px-3 py-1 rounded-lg transition {% if panel_lang == 'fa' %}bg-slate-900 text-white shadow-sm{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+                    🇮🇷 فارسی
+                </a>
+            </div>
+
+            <a href="{% url 'news:panel_logout' %}" class="bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 text-xs font-bold px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>{% if panel_lang == 'fa' %}خروج{% else %}Çıkış Yap{% endif %}</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- TOP CONTROL BANNER -->
+    <div class="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800">
+        <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+            <div class="space-y-2">
+                <div class="inline-flex items-center gap-2 bg-rose-600 text-white text-xs font-bold px-3 py-1 rounded-full">
+                    <span class="h-2 w-2 rounded-full bg-white animate-ping"></span>
+                    {% if panel_lang == 'fa' %}
+                        <span>سیستم تمام‌خودکار Google Trends ترکیه + سئو، واترمارک، ایندکس فوری و تلگرام/X</span>
+                    {% else %}
+                        <span>GOOGLE TRENDS TÜRKİYE OTONOM HABER, FİLİGRAN, İNDEKS & SOSYAL MEDYA MERKEZİ</span>
+                    {% endif %}
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-black text-white">
+                    {% if panel_lang == 'fa' %}
+                        اتاق فرمان و اتوماسیون خبری (Google Trends TR Control Center)
+                    {% else %}
+                        Yönetim & Otomasyon Kontrol Merkezi
+                    {% endif %}
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-3xl">
+                    {% if panel_lang == 'fa' %}
+                        استخراج زنده از بخش <strong>«پرطرفدار در این لحظه»</strong> (<code class="text-rose-400" dir="ltr">trends.google.com/trending?geo=TR</code>)، تولید مقاله خبری سئو شده، طراحی خودکار <strong>کارت خبری اختصاصی (1200x675)</strong>، ارسال آنی به <strong>Google Indexing API & IndexNow</strong> و انتشار در <strong>تلگرام و توییتر (X)</strong>.
+                    {% else %}
+                        Google Trends Türkiye <strong>"Şu Anda Trend Olanlar"</strong> (<code class="text-rose-400">trends.google.com/trending?geo=TR</code>) verilerini anlık çeker, gerçek haber kaynaklarıyla <strong>%100 SEO uyumlu haber</strong> üretir, <strong>1200x675 özel haber kartı</strong> tasarlar, <strong>Google Indexing API & IndexNow</strong>'a bildirir ve <strong>Telegram/X</strong>'te paylaşır.
+                    {% endif %}
+                </p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0 w-full lg:w-auto">
+                <button
+                    id="btnFullSync"
+                    onclick="triggerTrendsSync(false)"
+                    class="flex-1 lg:flex-initial bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 py-3.5 rounded-2xl transition shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2"
+                >
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>{% if panel_lang == 'fa' %}استخراج ترندها + تولید اخبار{% else %}Trendleri Çek & Haber Üret{% endif %}</span>
+                </button>
+
+                <button
+                    id="btnBatchEnhance"
+                    onclick="triggerBatchEnhance()"
+                    class="flex-1 lg:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-3.5 rounded-2xl transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2"
+                >
+                    <i class="fa-solid fa-rocket"></i>
+                    <span>{% if panel_lang == 'fa' %}ساخت کارت واترمارک + ایندکس همه{% else %}Tüm Kartları Üret & İndeksle{% endif %}</span>
+                </button>
+
+                <button
+                    id="btnBatchShorts"
+                    onclick="triggerBatchShorts()"
+                    class="flex-1 lg:flex-initial bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-4 py-3.5 rounded-2xl transition shadow-lg shadow-red-600/25 flex items-center justify-center gap-2"
+                >
+                    <i class="fa-brands fa-youtube text-sm"></i>
+                    <span>{% if panel_lang == 'fa' %}تولید YouTube Shorts (۵ خبر){% else %}YouTube Shorts Üret (5 Haber){% endif %}</span>
+                </button>
+
+                <button
+                    id="btnTrendsOnly"
+                    onclick="triggerTrendsSync(true)"
+                    class="flex-1 lg:flex-initial bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs px-3.5 py-3.5 rounded-2xl transition flex items-center justify-center gap-2"
+                >
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>{% if panel_lang == 'fa' %}فقط بروزرسانی ترندها{% else %}Sadece Trendleri Güncelle{% endif %}</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Multi-Source & Multi-Country Quick Fetch Buttons -->
+        <div class="mt-5 pt-4 border-t border-slate-800/80 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-amber-400 font-extrabold mr-1">
+                    {% if panel_lang == 'fa' %}شکار خبر از منابع چندگانه:{% else %}Çoklu Haber Kaynağına Göre Çek & Üret:{% endif %}
+                </span>
+                <button onclick="triggerTrendsSync(false, '', 'all')" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                    ⚡ Tüm Kaynaklar (Google Trends + Ajanslar + Google News + X)
+                </button>
+                <button onclick="triggerTrendsSync(false, '', 'son_dakika')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-3 py-1.5 rounded-xl transition">
+                    🚨 Son Dakika Ajanslar (TRT • NTV • CNN • AA • HT)
+                </button>
+                <button onclick="triggerTrendsSync(false, '', 'google_news')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                    🌐 Google News Manşetler
+                </button>
+                <button onclick="triggerTrendsSync(false, '', 'x_twitter')" class="bg-slate-800 hover:bg-sky-600 text-sky-400 hover:text-white border border-sky-500/40 font-bold px-3 py-1.5 rounded-xl transition">
+                    🐦 X (Twitter) Türkiye Trendleri
+                </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-slate-400 font-bold mr-1">
+                    {% if panel_lang == 'fa' %}استخراج Google Trends بر اساس کشور:{% else %}Google Trends Ülkeye Göre Çek:{% endif %}
+                </span>
+                <button onclick="triggerTrendsSync(false, 'TR', 'google_trends')" class="bg-slate-800 hover:bg-rose-600 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                    🇹🇷 Türkiye (TR)
+                </button>
+                <button onclick="triggerTrendsSync(false, 'US', 'google_trends')" class="bg-slate-800 hover:bg-rose-600 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                    🇺🇸 ABD & Dünya (US)
+                </button>
+                <button onclick="triggerTrendsSync(false, 'DE', 'google_trends')" class="bg-slate-800 hover:bg-rose-600 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                    🇩🇪 Almanya & Gurbetçi (DE)
+                </button>
+                <button onclick="triggerTrendsSync(false, 'GB', 'google_trends')" class="bg-slate-800 hover:bg-rose-600 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                    🇬🇧 İngiltere (GB)
+                </button>
+                <button onclick="triggerTrendsSync(false, 'AZ', 'google_trends')" class="bg-slate-800 hover:bg-rose-600 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                    🇦🇿 Azerbaycan (AZ)
+                </button>
+            </div>
+        </div>
+
+        <!-- Live AJAX Status Box -->
+        <div id="syncStatusBox" class="hidden mt-5 p-4 rounded-2xl bg-slate-900/90 border border-indigo-500/40 text-sm flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <i id="syncSpinner" class="fa-solid fa-circle-notch fa-spin text-rose-500 text-lg"></i>
+                <span id="syncStatusText" class="font-bold text-slate-100">İşlem yürütülüyor... Lütfen bekleyin.</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI STATS CARDS -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">{% if panel_lang == 'fa' %}ترندهای استخراج‌شده{% else %}Çekilen Trendler{% endif %}</div>
+            <div class="text-2xl font-black text-slate-900 mt-1">{{ stats.total_trends }}</div>
+            <div class="text-[11px] text-emerald-600 font-bold mt-1"><i class="fa-brands fa-google mr-1"></i>geo=TR Aktif</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">{% if panel_lang == 'fa' %}اخبار منتشر شده{% else %}Üretilen Haberler{% endif %}</div>
+            <div class="text-2xl font-black text-rose-600 mt-1">{{ stats.total_articles }}</div>
+            <div class="text-[11px] text-slate-400 mt-1">Ort. SEO {{ stats.avg_seo_score }}/100</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">{% if panel_lang == 'fa' %}کارت خبری واترمارک{% else %}Özel Haber Kartı{% endif %}</div>
+            <div class="text-2xl font-black text-purple-600 mt-1">{{ stats.watermarked_count }}</div>
+            <div class="text-[11px] text-purple-600 font-bold mt-1">1200x675 HD</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">{% if panel_lang == 'fa' %}ارسال به ایندکس گوگل{% else %}Anlık İndeks Ping{% endif %}</div>
+            <div class="text-2xl font-black text-emerald-600 mt-1">{{ stats.indexed_count }}</div>
+            <div class="text-[11px] text-emerald-600 font-bold mt-1">Google & IndexNow</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">{% if panel_lang == 'fa' %}ویدیوهای YouTube Shorts{% else %}YouTube Shorts Videoları{% endif %}</div>
+            <div class="text-2xl font-black text-red-600 mt-1">{{ stats.shorts_count }}</div>
+            <div class="text-[11px] text-red-600 font-bold mt-1">
+                <i class="fa-brands fa-youtube mr-1"></i>{{ stats.youtube_uploaded_count }} Kanalda Yayında
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">{% if panel_lang == 'fa' %}وضعیت اتوپایلوت{% else %}Otopilot Durumu{% endif %}</div>
+            <div class="text-base font-black mt-1.5 {% if settings_obj.auto_pilot_enabled %}text-emerald-600{% else %}text-slate-500{% endif %}">
+                {% if settings_obj.auto_pilot_enabled %}
+                    <i class="fa-solid fa-circle-check mr-1"></i>{{ settings_obj.sync_interval_minutes }} dk'da bir
+                {% else %}
+                    Pasif (Manuel)
+                {% endif %}
+            </div>
+            <div class="text-[11px] text-slate-400 mt-1">Arka Plan Servisi</div>
+        </div>
+    </div>
+
+    <!-- CUSTOM KEYWORD / TREND INSTANT GENERATOR -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+                <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-bolt text-amber-500"></i>
+                    <span>{% if panel_lang == 'fa' %}تولید فوری خبر + کارت تصویری + پینگ گوگل از کلمه کلیدی دلخواه{% else %}Özel Anahtar Kelime veya Gündem Başlığından Anında Haber Üret{% endif %}</span>
+                </h2>
+                <p class="text-xs text-slate-500 mt-1">
+                    {% if panel_lang == 'fa' %}
+                        هر کلمه کلیدی یا موضوع داغ ترکیه را وارد کنید تا اخبار واقعی آن استخراج، مقاله سئو شده تولید و کارت خبری ۱۲۰۰×۶۷۵ طراحی شود.
+                    {% else %}
+                        Herhangi bir konu veya anahtar kelime girin; sistem gerçek haber kaynaklarını tarayıp SEO makalesini, 1200x675 kartını ve indeks bildirimini saniyeler içinde hazırlar.
+                    {% endif %}
+                </p>
+            </div>
+            <div class="flex items-center gap-2 w-full md:w-auto">
+                <input
+                    id="customKeywordInput"
+                    type="text"
+                    dir="ltr"
+                    placeholder="Örn: emekli maaşı, deprem, kpss..."
+                    class="flex-1 md:w-80 px-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-rose-500 focus:outline-none"
+                >
+                <button
+                    onclick="generateCustomKeyword()"
+                    id="btnCustomKeyword"
+                    class="bg-slate-900 hover:bg-rose-600 text-white font-bold text-xs px-5 py-3 rounded-xl transition whitespace-nowrap flex items-center gap-2"
+                >
+                    <i class="fa-solid fa-feather-pointed"></i>
+                    <span>{% if panel_lang == 'fa' %}تولید و انتشار خبر{% else %}Haberi Üret & Yayınla{% endif %}</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN GRID: ARTICLES & TRENDS TABLE + SETTINGS SIDEBAR -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+        <!-- LEFT 8 COLS: PUBLISHED ARTICLES & GOOGLE TRENDS TABLE -->
+        <div class="lg:col-span-8 space-y-6">
+
+            <!-- PUBLISHED ARTICLES MANAGEMENT TABLE -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-newspaper text-emerald-400 text-xl"></i>
+                        <div>
+                            <h2 class="text-base font-black">
+                                {% if panel_lang == 'fa' %}
+                                    مدیریت مقالات، کارت خبری واترمارک، ایندکس گوگل و تلگرام ({{ articles|length }})
+                                {% else %}
+                                    Yayınlanan Haberler, Haber Kartı, Google İndeks & Telegram Yönetimi ({{ articles|length }})
+                                {% endif %}
+                            </h2>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="divide-y divide-slate-100">
+                    {% for art in articles %}
+                        <div class="p-4 hover:bg-slate-50 transition flex flex-col gap-3">
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                <div class="flex items-center gap-3.5 min-w-0">
+                                    <a href="{{ art.display_image }}" target="_blank" class="relative shrink-0 group block">
+                                        <img
+                                            src="{{ art.display_image }}"
+                                            alt="{{ art.image_alt }}"
+                                            onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=400&q=80';"
+                                            class="w-24 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200"
+                                        >
+                                        {% if art.watermarked_image_url %}
+                                            <span class="absolute -top-1.5 -right-1.5 bg-purple-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow">
+                                                HD KART
+                                            </span>
+                                        {% endif %}
+                                    </a>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="text-[11px] font-extrabold text-rose-600 uppercase bg-rose-50 px-2 py-0.5 rounded">
+                                                #{{ art.focus_keyword }}
+                                            </span>
+                                            <span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded">
+                                                SEO {{ art.seo_score }}/100
+                                            </span>
+                                            <span class="text-[11px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded" title="YouTube Shorts Viral Skoru">
+                                                <i class="fa-solid fa-fire text-rose-500 mr-0.5"></i>Viral {{ art.viral_score }}
+                                            </span>
+                                            {% if art.is_indexed_pinged %}
+                                                <span class="text-[10px] font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded" title="{{ art.indexing_status }}">
+                                                    <i class="fa-solid fa-check-double mr-0.5"></i>Indexed
+                                                </span>
+                                            {% endif %}
+                                            {% if art.telegram_sent %}
+                                                <span class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2 py-0.5 rounded">
+                                                    <i class="fa-brands fa-telegram mr-0.5"></i>Telegram
+                                                </span>
+                                            {% endif %}
+                                            {% if art.youtube_uploaded %}
+                                                <a href="{{ art.youtube_short_url }}" target="_blank" class="text-[10px] font-bold bg-red-600 text-white px-2 py-0.5 rounded">
+                                                    <i class="fa-brands fa-youtube mr-0.5"></i>YT Shorts
+                                                </a>
+                                            {% elif art.youtube_short_video_url %}
+                                                <span class="text-[10px] font-bold bg-red-50 text-red-700 px-2 py-0.5 rounded">
+                                                    <i class="fa-solid fa-film mr-0.5"></i>MP4 (0:{{ art.youtube_short_duration|stringformat:"02d" }})
+                                                </span>
+                                            {% endif %}
+                                        </div>
+                                        <a href="{{ art.get_absolute_url }}" target="_blank" class="text-sm font-extrabold text-slate-900 hover:text-rose-600 truncate block mt-1">
+                                            {{ art.title }}
+                                        </a>
+                                    </div>
+                                </div>
+
+                                <!-- Quick Action Toolbar per Article -->
+                                <div class="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
+                                    <button
+                                        onclick="generateWatermarkForArticle({{ art.id }}, this)"
+                                        class="bg-purple-50 hover:bg-purple-600 text-purple-700 hover:text-white border border-purple-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1"
+                                    >
+                                        <i class="fa-solid fa-image"></i>
+                                        <span>{% if panel_lang == 'fa' %}کارت خبری{% else %}Haber Kartı{% endif %}</span>
+                                    </button>
+
+                                    <button
+                                        onclick="openInstagramStudioForArticle({{ art.id }}, this)"
+                                        class="bg-pink-50 hover:bg-gradient-to-r hover:from-pink-600 hover:to-rose-600 text-pink-700 hover:text-white border border-pink-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1"
+                                    >
+                                        <i class="fa-brands fa-instagram"></i>
+                                        <span>{% if panel_lang == 'fa' %}پست اینستاگرام{% else %}Instagram Postu{% endif %}</span>
+                                    </button>
+
+                                    <button
+                                        onclick="openYoutubeShortStudio({{ art.id }}, this)"
+                                        class="bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1"
+                                    >
+                                        <i class="fa-brands fa-youtube"></i>
+                                        <span>{% if panel_lang == 'fa' %}فیلم کوتاه یوتیوب{% else %}YouTube Short{% endif %}</span>
+                                    </button>
+
+                                    <button
+                                        onclick="pingIndexForArticle({{ art.id }}, this)"
+                                        class="bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1"
+                                    >
+                                        <i class="fa-brands fa-google"></i>
+                                        <span>{% if panel_lang == 'fa' %}ایندکس فوری{% else %}İndeksle{% endif %}</span>
+                                    </button>
+
+                                    <button
+                                        onclick="shareSocialForArticle({{ art.id }}, this)"
+                                        class="bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1"
+                                    >
+                                        <i class="fa-brands fa-telegram"></i>
+                                        <span>Telegram/X</span>
+                                    </button>
+
+                                    <a href="{{ art.get_absolute_url }}" target="_blank" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-2.5 py-1.5 rounded-lg transition">
+                                        {% if panel_lang == 'fa' %}مشاهده{% else %}Görüntüle{% endif %}
+                                    </a>
+
+                                    <form action="{% url 'news:panel_delete_article' art.id %}" method="post" onsubmit="return confirm('Bu haberi silmek istediğinize emin misiniz?');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-bold px-2 py-1.5 rounded-lg transition">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div class="p-8 text-center text-slate-400 text-sm">
+                            Henüz üretilmiş haber bulunmuyor.
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- EXTRACTED GOOGLE TRENDS TABLE -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-brands fa-google text-rose-500 text-xl"></i>
+                        <div>
+                            <h2 class="text-base font-black">
+                                {% if panel_lang == 'fa' %}
+                                    عناوین استخراج‌شده از «پرطرفدار در این لحظه» Google Trends ترکیه
+                                {% else %}
+                                    Google Trends Türkiye "Şu Anda Trend Olanlar" Başlıkları
+                                {% endif %}
+                            </h2>
+                        </div>
+                    </div>
+                    <span class="bg-rose-600 text-white text-xs font-bold px-3 py-1 rounded-full">
+                        {{ trends|length }} Trend
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm" dir="ltr">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                                <th class="py-3 px-3.5 font-extrabold">#</th>
+                                <th class="py-3 px-3.5 font-extrabold">Trend Başlığı</th>
+                                <th class="py-3 px-3.5 font-extrabold">Arama Hacmi</th>
+                                <th class="py-3 px-3.5 font-extrabold">Kategori</th>
+                                <th class="py-3 px-3.5 font-extrabold text-right">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for trend in trends %}
+                                <tr class="hover:bg-slate-50/90 transition" id="trend-row-{{ trend.id }}">
+                                    <td class="py-3.5 px-3.5 font-black text-slate-500">
+                                        {{ trend.rank }}
+                                    </td>
+                                    <td class="py-3.5 px-3.5">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="{{ trend.source_info.badge_cls }} text-[9px] font-extrabold px-1.5 py-0.5 rounded flex items-center gap-1">
+                                                <i class="{{ trend.source_info.icon }}"></i> {{ trend.source_info.label }}
+                                            </span>
+                                            <span class="text-[10px] font-extrabold bg-slate-100 border border-slate-200 text-slate-700 px-1.5 py-0.5 rounded">{{ trend.geo_display_badge }}</span>
+                                            <span class="font-extrabold text-slate-900 text-sm">{{ trend.keyword }}</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1 mt-1">
+                                            {% for rq in trend.related_queries|slice:":3" %}
+                                                <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">{{ rq }}</span>
+                                            {% endfor %}
+                                            {% if trend.related_queries|length > 3 %}
+                                                <span class="text-[10px] text-rose-600 font-bold">+{{ trend.related_queries|length|add:"-3" }}</span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td class="py-3.5 px-3.5 whitespace-nowrap">
+                                        <span class="font-black text-slate-900 block">{{ trend.search_volume_display }}</span>
+                                        <span class="text-[11px] font-bold text-emerald-600">+%{{ trend.growth_rate }}</span>
+                                    </td>
+                                    <td class="py-3.5 px-3.5 whitespace-nowrap">
+                                        {% if trend.category %}
+                                            <span class="bg-slate-100 text-slate-800 text-xs font-bold px-2 py-1 rounded-lg block w-max">
+                                                {{ trend.category.name }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="py-3.5 px-3.5 text-right whitespace-nowrap">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            {% if trend.article %}
+                                                <a href="{{ trend.article.get_absolute_url }}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1">
+                                                    <i class="fa-solid fa-eye"></i>
+                                                    <span>Haberi Gör</span>
+                                                </a>
+                                                <button
+                                                    onclick="generateForSingleTrend({{ trend.id }}, true, this)"
+                                                    class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-2.5 py-1.5 rounded-lg transition"
+                                                    title="Yeniden Üret"
+                                                >
+                                                    <i class="fa-solid fa-arrows-rotate"></i>
+                                                </button>
+                                            {% else %}
+                                                <button
+                                                    onclick="generateForSingleTrend({{ trend.id }}, true, this)"
+                                                    class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm"
+                                                >
+                                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                                    <span>Haber Üret</span>
+                                                </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- RIGHT 4 COLS: COMPLETE ENTERPRISE CONFIGURATION & LOGS -->
+        <div class="lg:col-span-4 space-y-6">
+
+            <form action="{% url 'news:panel_update_settings' %}" method="post" class="space-y-6 text-xs">
+                {% csrf_token %}
+
+                <!-- 1. AI & Auto-Pilot Settings -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="bg-slate-900 text-white p-4 flex items-center gap-2.5">
+                        <i class="fa-solid fa-microchip text-rose-500"></i>
+                        <h3 class="text-sm font-black">{% if panel_lang == 'fa' %}۱. تنظیمات هوش مصنوعی و اتوپایلوت{% else %}1. Yapay Zeka & Otopilot Ayarları{% endif %}</h3>
+                    </div>
+                    <div class="p-5 space-y-3.5">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}نام سایت خبری{% else %}Haber Sitesi Adı{% endif %}</label>
+                            <input type="text" name="site_name" dir="ltr" value="{{ settings_obj.site_name }}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}دامنه اصلی سایت (Indexing & Telegram){% else %}Site Alan Adı (Domain){% endif %}</label>
+                            <input type="text" name="site_domain" dir="ltr" value="{{ settings_obj.site_domain }}" placeholder="https://trendhaber.com.tr" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}موتور تولید محتوا{% else %}İçerik Üretim Motoru{% endif %}</label>
+                            <select name="ai_provider" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold">
+                                <option value="hybrid" {% if settings_obj.ai_provider == 'hybrid' %}selected{% endif %}>Smart Hybrid SEO Engine (Ücretsiz / Dahili)</option>
+                                <option value="gemini" {% if settings_obj.ai_provider == 'gemini' %}selected{% endif %}>Google Gemini 2.0 Flash AI</option>
+                                <option value="openai" {% if settings_obj.ai_provider == 'openai' %}selected{% endif %}>OpenAI GPT-4o AI</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Google Gemini / Vertex AI API Key (AIza... / AQ...)</label>
+                            <input type="password" name="gemini_api_key" dir="ltr" value="{{ settings_obj.gemini_api_key }}" placeholder="AIzaSy... veya AQ.Ab8R..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">OpenAI API Key</label>
+                            <input type="password" name="openai_api_key" dir="ltr" value="{{ settings_obj.openai_api_key }}" placeholder="sk-..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}فاصله بررسی (دقیقه){% else %}Kontrol Sıklığı (Dk){% endif %}</label>
+                                <input type="number" name="sync_interval_minutes" value="{{ settings_obj.sync_interval_minutes }}" min="5" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}تعداد خبر در هر بار{% else %}Tur Başına Haber{% endif %}</label>
+                                <input type="number" name="max_articles_per_sync" value="{{ settings_obj.max_articles_per_sync }}" min="1" max="30" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}کشورهای فعال رادار Google Trends{% else %}Aktif Google Trends Ülkeleri (Virgülle){% endif %}</label>
+                            <input type="text" name="enabled_geos" dir="ltr" value="{{ settings_obj.enabled_geos }}" placeholder="TR,US,DE,GB,AZ" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold">
+                        </div>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="enable_son_dakika_rss" {% if settings_obj.enable_son_dakika_rss %}checked{% endif %} class="w-4 h-4 accent-amber-500 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}شکار خودکار خبرهای فوری خبرگزاری‌ها (TRT, NTV, CNN, AA, HT){% else %}Son Dakika Ajans RSS Avcısı (TRT, NTV, CNN, AA, HT){% endif %}</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="enable_google_news_top" {% if settings_obj.enable_google_news_top %}checked{% endif %} class="w-4 h-4 accent-indigo-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}شکار سرخط‌های برتر Google News Türkiye{% else %}Google News Türkiye Manşet Avcısı{% endif %}</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="enable_x_twitter_trends" {% if settings_obj.enable_x_twitter_trends %}checked{% endif %} class="w-4 h-4 accent-sky-500 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}شکار ترندهای لحظه‌ای توییتر (X) ترکیه{% else %}X (Twitter) Türkiye Trend Avcısı{% endif %}</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="auto_internal_linking" {% if settings_obj.auto_internal_linking %}checked{% endif %} class="w-4 h-4 accent-rose-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}لینک‌سازی داخلی خودکار سئو بین اخبار{% else %}Otomatik SEO İç Linkleme Motoru (Tavsiye Edilen){% endif %}</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="auto_pilot_enabled" {% if settings_obj.auto_pilot_enabled %}checked{% endif %} class="w-4 h-4 accent-rose-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}فعال‌سازی اتوپایلوت خودکار در پس‌زمینه{% else %}Arka Plan Otopilotunu Aktifleştir{% endif %}</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 2. Branded News Card & Watermark Settings -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="bg-slate-900 text-white p-4 flex items-center gap-2.5">
+                        <i class="fa-solid fa-image text-purple-400"></i>
+                        <h3 class="text-sm font-black">{% if panel_lang == 'fa' %}۲. کارت خبری اختصاصی و واترمارک{% else %}2. Özel Haber Kartı & Filigran (1200x675){% endif %}</h3>
+                    </div>
+                    <div class="p-5 space-y-3.5">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}متن برند روی واترمارک{% else %}Filigran Marka Metni{% endif %}</label>
+                            <input type="text" name="watermark_brand_text" dir="ltr" value="{{ settings_obj.watermark_brand_text }}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold">
+                        </div>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="auto_generate_watermark" {% if settings_obj.auto_generate_watermark %}checked{% endif %} class="w-4 h-4 accent-purple-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}ساخت خودکار کارت خبری (1200x675){% else %}Otomatik 1200x675 Haber Kartı Üret{% endif %}</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="use_watermark_as_main_image" {% if settings_obj.use_watermark_as_main_image %}checked{% endif %} class="w-4 h-4 accent-purple-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}نمایش به عنوان تصویر اصلی خبر{% else %}Ana Haber Görseli Olarak Kullan{% endif %}</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 3. Google Indexing API & IndexNow Settings -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="bg-slate-900 text-white p-4 flex items-center gap-2.5">
+                        <i class="fa-brands fa-google text-emerald-400"></i>
+                        <h3 class="text-sm font-black">{% if panel_lang == 'fa' %}۳. اتصال به Google Indexing API و IndexNow{% else %}3. Google Indexing API & IndexNow{% endif %}</h3>
+                    </div>
+                    <div class="p-5 space-y-3.5">
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="auto_index_on_publish" {% if settings_obj.auto_index_on_publish %}checked{% endif %} class="w-4 h-4 accent-emerald-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}پینگ خودکار موتورهای جستجو پس از انتشار{% else %}Yayınlandığında Otomatik İndekslemeye Gönder{% endif %}</span>
+                        </label>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">IndexNow API Key</label>
+                            <input type="text" name="indexnow_api_key" dir="ltr" value="{{ settings_obj.indexnow_api_key }}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">
+                            <a href="/{{ settings_obj.indexnow_api_key }}.txt" target="_blank" class="text-[11px] text-emerald-600 hover:underline mt-1 inline-block">
+                                Doğrulama Dosyası: /{{ settings_obj.indexnow_api_key }}.txt
+                            </a>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Google Cloud Service Account JSON</label>
+                            <textarea
+                                name="google_service_account_json"
+                                dir="ltr"
+                                rows="3"
+                                placeholder='{"type": "service_account", "project_id": "...", "private_key": "...", "client_email": "..."}'
+                                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]"
+                            >{{ settings_obj.google_service_account_json }}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Telegram Bot & Twitter/X Auto-Publisher Settings -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="bg-slate-900 text-white p-4 flex items-center gap-2.5">
+                        <i class="fa-brands fa-telegram text-sky-400"></i>
+                        <h3 class="text-sm font-black">{% if panel_lang == 'fa' %}۴. انتشار خودکار در تلگرام و توییتر (X){% else %}4. Telegram & Twitter (X) Otomatik Paylaşım{% endif %}</h3>
+                    </div>
+                    <div class="p-5 space-y-3.5">
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="auto_publish_social" {% if settings_obj.auto_publish_social %}checked{% endif %} class="w-4 h-4 accent-sky-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}ارسال خودکار هر خبر جدید به تلگرام و توییتر{% else %}Yeni Haberleri Otomatik Paylaş{% endif %}</span>
+                        </label>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Telegram Bot Token</label>
+                            <input type="password" name="telegram_bot_token" dir="ltr" value="{{ settings_obj.telegram_bot_token }}" placeholder="123456789:ABCdefGHIjklMNOpqrSTUvwxYZ" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Telegram Kanal / Grup Chat ID</label>
+                            <input type="text" name="telegram_chat_id" dir="ltr" value="{{ settings_obj.telegram_chat_id }}" placeholder="@trendodak veya -100123456789" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                        </div>
+                        <div class="pt-2 border-t border-slate-200 space-y-2.5">
+                            <div class="text-[11px] font-extrabold text-pink-600 flex items-center gap-1.5">
+                                <i class="fa-brands fa-instagram text-sm"></i>
+                                <span>{% if panel_lang == 'fa' %}اتصال خودکار به پیج اینستاگرام (Meta Graph API){% else %}Instagram Otomatik Post Paylaşımı (Meta Graph API){% endif %}</span>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Instagram Business Account ID</label>
+                                <input type="text" name="instagram_account_id" dir="ltr" value="{{ settings_obj.instagram_account_id }}" placeholder="17841400000000000" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Instagram Graph API Access Token</label>
+                                <input type="password" name="instagram_access_token" dir="ltr" value="{{ settings_obj.instagram_access_token }}" placeholder="EAAGm0PX4ZCps..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">X API Key</label>
+                                <input type="password" name="twitter_api_key" dir="ltr" value="{{ settings_obj.twitter_api_key }}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">X API Secret</label>
+                                <input type="password" name="twitter_api_secret" dir="ltr" value="{{ settings_obj.twitter_api_secret }}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">X Access Token</label>
+                                <input type="password" name="twitter_access_token" dir="ltr" value="{{ settings_obj.twitter_access_token }}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">X Access Secret</label>
+                                <input type="password" name="twitter_access_secret" dir="ltr" value="{{ settings_obj.twitter_access_secret }}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Özel Webhook URL (Make / n8n / Zapier)</label>
+                            <input type="url" name="custom_webhook_url" dir="ltr" value="{{ settings_obj.custom_webhook_url }}" placeholder="https://hook.eu1.make.com/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4B. YouTube Shorts Automated 9:16 Video Generator & Channel Auto-Uploader -->
+                <div class="bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
+                    <div class="bg-gradient-to-r from-red-700 to-slate-950 text-white p-4 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-brands fa-youtube text-white text-lg"></i>
+                            <h3 class="text-sm font-black">{% if panel_lang == 'fa' %}۴ب. تولید خودکار فیلم کوتاه YouTube Shorts و آپلود در کانال{% else %}4B. YouTube Shorts (9:16 Video) Üretici & Kanal Otomasyonu{% endif %}</h3>
+                        </div>
+                        {% if yt_queue_status.token_expired %}
+                            <span class="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">TOKEN SÜRESİ DOLDU</span>
+                        {% elif settings_obj.youtube_refresh_token %}
+                            <span class="bg-emerald-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">BAĞLI</span>
+                        {% endif %}
+                    </div>
+                    <div class="p-5 space-y-3.5">
+                        <label class="flex items-center gap-2 cursor-pointer bg-red-50/60 p-2.5 rounded-xl border border-red-200">
+                            <input type="checkbox" name="auto_generate_youtube_short" {% if settings_obj.auto_generate_youtube_short %}checked{% endif %} class="w-4 h-4 accent-red-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}تبدیل خودکار هر خبر جدید به فیلم کوتاه 9:16 (با صدای گوینده ترکی){% else %}Her Yeni Haberi Otomatik 9:16 Sesli Short Videoya Çevir{% endif %}</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="auto_upload_youtube_short" {% if settings_obj.auto_upload_youtube_short %}checked{% endif %} class="w-4 h-4 accent-red-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}آپلود خودکار فیلم کوتاه در کانال یوتیوب (بخش Shorts){% else %}Üretilen Short'ları YouTube Kanalına Otomatik Yükle{% endif %}</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="youtube_bg_music_enabled" {% if settings_obj.youtube_bg_music_enabled %}checked{% endif %} class="w-4 h-4 accent-red-600 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}افزودن موسیقی پس‌زمینه خبری استودیویی{% else %}Haber Stüdyosu Arka Plan Müziği Ekle{% endif %}</span>
+                        </label>
+
+                        <!-- Smart Viral Selector & Daily Pacing Controls -->
+                        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" name="youtube_smart_viral_selector" {% if settings_obj.youtube_smart_viral_selector %}checked{% endif %} class="w-4 h-4 accent-amber-600 rounded">
+                                <span class="font-black text-slate-900">
+                                    {% if panel_lang == 'fa' %}
+                                        🔥 الگوریتم هوشمند گلچین پرمخاطب‌ترین اخبار (Viral Score + زمان‌بندی منظم)
+                                    {% else %}
+                                        🔥 Akıllı Viral Seçici (Sadece En Popüler Haberleri Zamanlayarak Yükle)
+                                    {% endif %}
+                                </span>
+                            </label>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <div>
+                                    <label class="block text-[10px] font-extrabold text-slate-600 mb-1">{% if panel_lang == 'fa' %}سقف روزانه{% else %}Günlük Limit{% endif %}</label>
+                                    <input type="number" name="youtube_daily_upload_limit" value="{{ settings_obj.youtube_daily_upload_limit }}" min="1" max="30" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-black text-slate-900 text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-extrabold text-slate-600 mb-1">{% if panel_lang == 'fa' %}فاصله (دقیقه){% else %}Aralık (Dk){% endif %}</label>
+                                    <input type="number" name="youtube_min_upload_interval_minutes" value="{{ settings_obj.youtube_min_upload_interval_minutes }}" min="5" max="720" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-black text-slate-900 text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-extrabold text-slate-600 mb-1">{% if panel_lang == 'fa' %}شروع (TR){% else %}Başlangıç (TR){% endif %}</label>
+                                    <input type="number" name="youtube_active_hours_start" value="{{ settings_obj.youtube_active_hours_start }}" min="0" max="23" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-black text-slate-900 text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-extrabold text-slate-600 mb-1">{% if panel_lang == 'fa' %}پایان (TR){% else %}Bitiş (TR){% endif %}</label>
+                                    <input type="number" name="youtube_active_hours_end" value="{{ settings_obj.youtube_active_hours_end }}" min="1" max="24" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-black text-slate-900 text-xs">
+                                </div>
+                            </div>
+
+                            <div class="bg-white/90 rounded-lg border border-amber-200 p-2.5 text-[11px] space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 font-bold text-slate-800">
+                                    <span>
+                                        <i class="fa-solid fa-gauge-high text-amber-600 mr-1"></i>
+                                        {% if panel_lang == 'fa' %}آپلود امروز:{% else %}Bugünkü Kota:{% endif %}
+                                        <strong class="text-rose-600">{{ yt_queue_status.uploaded_today }} / {{ yt_queue_status.daily_limit }}</strong>
+                                    </span>
+                                    <span class="text-[10px] text-slate-500">{{ yt_queue_status.status_reason }}</span>
+                                </div>
+                                {% if yt_queue_status.top_candidates %}
+                                    {% with top=yt_queue_status.top_candidates.0 %}
+                                        <div class="text-[10px] text-slate-600 truncate">
+                                            <span class="font-black text-amber-700">🏆 #1 Aday ({{ top.score }}/100):</span>
+                                            {{ top.article.title }}
+                                        </div>
+                                    {% endwith %}
+                                {% endif %}
+                                <button
+                                    type="button"
+                                    onclick="uploadTopViralShortNow(this)"
+                                    class="w-full mt-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2 px-3 rounded-lg transition flex items-center justify-center gap-1.5 text-[11px]"
+                                >
+                                    <i class="fa-solid fa-fire"></i>
+                                    <span>{% if panel_lang == 'fa' %}آپلود خودکار پرمخاطب‌ترین خبر همین الان{% else %}En Viral 1 Haberi Şimdi YouTube'a Yükle{% endif %}</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}صدای گوینده ترکی (TTS){% else %}Türkçe Seslendirme Spikeri{% endif %}</label>
+                                <select name="youtube_tts_voice" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold">
+                                    {% for val, label in settings_obj.TTS_VOICE_CHOICES %}
+                                        <option value="{{ val }}" {% if settings_obj.youtube_tts_voice == val %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}وضعیت انتشار در یوتیوب{% else %}YouTube Yayın Gizliliği{% endif %}</label>
+                                <select name="youtube_privacy_status" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold">
+                                    {% for val, label in settings_obj.YOUTUBE_PRIVACY_CHOICES %}
+                                        <option value="{{ val }}" {% if settings_obj.youtube_privacy_status == val %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">ElevenLabs API Key ({% if panel_lang == 'fa' %}اختیاری — صدای انسانی{% else %}Opsiyonel{% endif %})</label>
+                                <input type="password" name="elevenlabs_api_key" dir="ltr" value="{{ settings_obj.elevenlabs_api_key }}" placeholder="sk_..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">ElevenLabs Voice ID</label>
+                                <input type="text" name="elevenlabs_voice_id" dir="ltr" value="{{ settings_obj.elevenlabs_voice_id }}" placeholder="pNInz6obpgDQGcFmaJgB" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 space-y-2.5">
+                            <div class="text-[11px] font-extrabold text-red-700">
+                                {% if panel_lang == 'fa' %}اتصال رسمی YouTube Data API v3 (OAuth 2.0):{% else %}YouTube Data API v3 Kanal Bağlantısı (OAuth 2.0):{% endif %}
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Google OAuth Client ID</label>
+                                <input type="text" name="youtube_client_id" dir="ltr" value="{{ settings_obj.youtube_client_id }}" placeholder="123456-xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Google OAuth Client Secret</label>
+                                <input type="password" name="youtube_client_secret" dir="ltr" value="{{ settings_obj.youtube_client_secret }}" placeholder="GOCSPX-..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Authorized Redirect URI (Google Cloud'a ekleyin)</label>
+                                <input type="text" dir="ltr" readonly value="{{ youtube_redirect_uri }}" onclick="this.select(); navigator.clipboard.writeText(this.value);" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 font-mono text-[10px] text-slate-600 cursor-pointer" title="Kopyalamak için tıklayın">
+                            </div>
+
+                            {% if yt_queue_status.token_expired %}
+                                <div class="p-3 rounded-xl bg-amber-50 border-2 border-amber-400 text-amber-950 font-bold space-y-2">
+                                    <div class="text-xs">
+                                        <i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i>
+                                        {% if panel_lang == 'fa' %}
+                                            توکن یوتیوب منقضی شده (محدودیت ۷ روزه حالت Testing گوگل)! برای ادامه آپلود خودکار، روی دکمه زیر کلیک کنید:
+                                        {% else %}
+                                            YouTube OAuth token süresi doldu (Google Testing 7 günlük sınır)! Devam etmek için yenileyin:
+                                        {% endif %}
+                                    </div>
+                                    <a href="{% url 'news:youtube_oauth_start' %}" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2 px-3 rounded-lg transition flex items-center justify-center gap-1.5 text-xs">
+                                        <i class="fa-solid fa-rotate"></i>
+                                        <span>{% if panel_lang == 'fa' %}تمدید یک‌کلیکی اتصال کانال TrendOdak{% else %}YouTube Kanal Bağlantısını Şimdi Yenile{% endif %}</span>
+                                    </a>
+                                </div>
+                            {% elif settings_obj.youtube_refresh_token %}
+                                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold flex items-center justify-between gap-2">
+                                    <span><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Kanal Bağlı: {{ settings_obj.youtube_channel_name|default:"YouTube Kanalı" }}</span>
+                                    <a href="{% url 'news:youtube_oauth_start' %}" class="text-[11px] underline text-emerald-700">Yenile</a>
+                                </div>
+                            {% else %}
+                                <a
+                                    href="{% url 'news:youtube_oauth_start' %}"
+                                    class="w-full bg-red-600 hover:bg-red-500 text-white font-black py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-sm"
+                                >
+                                    <i class="fa-brands fa-youtube text-base"></i>
+                                    <span>{% if panel_lang == 'fa' %}اتصال یک‌کلیکی به کانال یوتیوب (OAuth 2.0){% else %}YouTube Kanalını Bağla (OAuth 2.0){% endif %}</span>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4C. Daily 16:9 Horizontal Evening News Bulletin ("Günün Özeti" — 4,000 Watch Hours & 10-20x RPM) -->
+                <div class="bg-white rounded-2xl border border-indigo-200 shadow-sm overflow-hidden">
+                    <div class="bg-gradient-to-r from-indigo-700 to-slate-950 text-white p-4 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-tv text-amber-300 text-base"></i>
+                            <h3 class="text-sm font-black">
+                                {% if panel_lang == 'fa' %}
+                                    ۴ج. بخش خبری افقی ۱۶:۹ «خلاصه روز» (Günün Özeti — برای ۴۰۰۰ ساعت واچ‌تایم و درآمد ۱۰ برابری)
+                                {% else %}
+                                    4C. Günlük 16:9 Ana Haber Bülteni (Günün Özeti — 4.000 Saat & Yüksek RPM)
+                                {% endif %}
+                            </h3>
+                        </div>
+                        {% if today_digest and today_digest.youtube_uploaded %}
+                            <span class="bg-emerald-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">YAYINDA</span>
+                        {% endif %}
+                    </div>
+                    <div class="p-5 space-y-3.5">
+                        <label class="flex items-center gap-2 cursor-pointer bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-200">
+                            <input type="checkbox" name="auto_daily_digest_enabled" {% if settings_obj.auto_daily_digest_enabled %}checked{% endif %} class="w-4 h-4 accent-indigo-600 rounded">
+                            <span class="font-bold text-slate-800">
+                                {% if panel_lang == 'fa' %}تولید خودکار هر شب ویدیوی افقی 16:9 (1920x1080) خلاصه مهم‌ترین اخبار روز{% else %}Her Akşam Otomatik 16:9 Full HD 'Günün Özeti' Haber Bülteni Üret{% endif %}
+                            </span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="daily_digest_auto_upload" {% if settings_obj.daily_digest_auto_upload %}checked{% endif %} class="w-4 h-4 accent-indigo-600 rounded">
+                            <span class="font-bold text-slate-800">
+                                {% if panel_lang == 'fa' %}آپلود خودکار ویدیوی افقی + کاور 1280x720 و چپتربندی در یوتیوب{% else %}Üretilen Bülteni + 1280x720 Özel Kapağı YouTube'a Otomatik Yükle{% endif %}
+                            </span>
+                        </label>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}ساعت انتشار شبانه (به وقت ترکیه){% else %}Akşam Yayın Saati (TR, 0-23){% endif %}</label>
+                                <input type="number" name="daily_digest_hour_tr" value="{{ settings_obj.daily_digest_hour_tr }}" min="0" max="23" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-black">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}تعداد خبر در هر بخش خبری (۳ تا ۷){% else %}Bültendeki Haber Sayısı (3-7){% endif %}</label>
+                                <input type="number" name="daily_digest_story_count" value="{{ settings_obj.daily_digest_story_count }}" min="3" max="7" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-black">
+                            </div>
+                        </div>
+
+                        {% if today_digest and today_digest.video_url %}
+                            <div class="rounded-xl border border-indigo-200 bg-slate-950 text-white p-3 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2 text-[11px]">
+                                    <span class="font-black text-amber-300"><i class="fa-solid fa-clapperboard mr-1"></i>{{ today_digest.digest_date|date:"d.m.Y" }} Bülteni Hazır</span>
+                                    <span class="text-slate-300 font-bold">{{ today_digest.duration_seconds }} sn • 16:9 Full HD</span>
+                                </div>
+                                <video
+                                    src="{{ today_digest.video_url }}?v={{ today_digest.updated_at|date:'U' }}"
+                                    poster="{{ today_digest.thumbnail_url }}?v={{ today_digest.updated_at|date:'U' }}"
+                                    controls
+                                    playsinline
+                                    preload="metadata"
+                                    class="w-full aspect-video rounded-lg bg-black"
+                                ></video>
+                                <div class="text-[11px] font-bold text-slate-200 truncate">{{ today_digest.title }}</div>
+                                {% if today_digest.youtube_watch_url %}
+                                    <a href="{{ today_digest.youtube_watch_url }}" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-black text-emerald-400 hover:underline">
+                                        <i class="fa-brands fa-youtube text-red-500"></i> YouTube'da İzle: {{ today_digest.youtube_watch_url }}
+                                    </a>
+                                {% elif today_digest.youtube_upload_log %}
+                                    <div class="text-[10px] text-amber-300">{{ today_digest.youtube_upload_log }}</div>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            <button
+                                type="button"
+                                onclick="generateDailyDigestNow(this)"
+                                class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5 text-[11px]"
+                            >
+                                <i class="fa-solid fa-film"></i>
+                                <span>{% if panel_lang == 'fa' %}تولید ویدیوی افقی خلاصه امروز{% else %}Bugünün 16:9 Özetini Üret{% endif %}</span>
+                            </button>
+                            <button
+                                type="button"
+                                onclick="uploadDailyDigestNow(this)"
+                                class="w-full bg-red-600 hover:bg-red-500 text-white font-black py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5 text-[11px]"
+                            >
+                                <i class="fa-brands fa-youtube"></i>
+                                <span>{% if panel_lang == 'fa' %}آپلود افقی + کاور در یوتیوب{% else %}YouTube'a (Yatay Video) Yükle{% endif %}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Monetization, Google AdSense, Ad Slots, Affiliate & ads.txt Manager -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="bg-slate-900 text-white p-4 flex items-center gap-2.5">
+                        <i class="fa-solid fa-sack-dollar text-amber-400"></i>
+                        <h3 class="text-sm font-black">{% if panel_lang == 'fa' %}۵. مدیریت تبلیغات، Google AdSense، همکاری در فروش و ads.txt{% else %}5. Reklam, Google AdSense, Affiliate & ads.txt Yönetimi{% endif %}</h3>
+                    </div>
+                    <div class="p-5 space-y-3.5">
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="ads_enabled" {% if settings_obj.ads_enabled %}checked{% endif %} class="w-4 h-4 accent-amber-500 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}فعال‌سازی نمایش جایگاه‌های تبلیغاتی در سایت{% else %}Sitedeki Reklam Alanlarını Aktifleştir{% endif %}</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <input type="checkbox" name="show_demo_ads" {% if settings_obj.show_demo_ads %}checked{% endif %} class="w-4 h-4 accent-amber-500 rounded">
+                            <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}نمایش بنرهای پیش‌فرض (دمو) تا زمان قرار دادن کد ادسنس{% else %}Kod Girilmeyen Yerlerde Örnek (Demo) Banner Göster{% endif %}</span>
+                        </label>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Google AdSense Publisher ID</label>
+                            <input type="text" name="adsense_client_id" dir="ltr" value="{{ settings_obj.adsense_client_id }}" placeholder="ca-pub-1234567890123456" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}محتوای فایل /ads.txt (تایید رسمی گوگل ادسنس و Admatic){% else %}ads.txt Dosyası İçeriği (AdSense & Admatic Doğrulama){% endif %}</label>
+                            <textarea name="ads_txt_content" dir="ltr" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">{{ settings_obj.ads_txt_content }}</textarea>
+                            <a href="{% url 'news:ads_txt' %}" target="_blank" class="text-[11px] text-amber-600 font-bold hover:underline mt-1 inline-block">
+                                <i class="fa-solid fa-up-right-from-square mr-1"></i>Canlı Görüntüle: /ads.txt
+                            </a>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}۱. کد تبلیغ بالای سایت (Header 728x90 / AdSense){% else %}1. Üst Manşet (Header 728x90) HTML / AdSense Kodu{% endif %}</label>
+                            <textarea name="header_ad_code" dir="ltr" rows="2" placeholder="<ins class='adsbygoogle' ...></ins>" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">{{ settings_obj.header_ad_code }}</textarea>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}۲. کد تبلیغ داخل متن خبر (In-Article AdSense){% else %}2. Haber İçi (In-Article) HTML / AdSense Kodu{% endif %}</label>
+                            <textarea name="in_article_ad_code" dir="ltr" rows="2" placeholder="<ins class='adsbygoogle' ...></ins>" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">{{ settings_obj.in_article_ad_code }}</textarea>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}۳. کد تبلیغ ستون کناری (Sidebar 300x250){% else %}3. Yan Menü (Sidebar 300x250) HTML / AdSense Kodu{% endif %}</label>
+                            <textarea name="sidebar_ad_code" dir="ltr" rows="2" placeholder="<ins class='adsbygoogle' ...></ins>" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">{{ settings_obj.sidebar_ad_code }}</textarea>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}۴. کد تبلیغات همسان انتهای خبر (Taboola / MGID / Admatic){% else %}4. Haber Sonu Native Reklam Kodu (Taboola / MGID / Admatic){% endif %}</label>
+                            <textarea name="footer_native_ad_code" dir="ltr" rows="2" placeholder="<div id='taboola-below-article'></div>..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">{{ settings_obj.footer_native_ad_code }}</textarea>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 space-y-2.5">
+                            <label class="flex items-center gap-2 cursor-pointer bg-amber-50/70 p-2.5 rounded-xl border border-amber-200">
+                                <input type="checkbox" name="affiliate_cta_enabled" {% if settings_obj.affiliate_cta_enabled %}checked{% endif %} class="w-4 h-4 accent-amber-600 rounded">
+                                <span class="font-bold text-slate-800">{% if panel_lang == 'fa' %}فعال‌سازی دکمه اسپانسری بالای جدول دلار، طلا و کریپتو{% else %}Döviz/Altın/Kripto Tablosu Sponsorlu Affiliate Butonu{% endif %}</span>
+                            </label>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}متن دکمه همکاری در فروش (Affiliate){% else %}Affiliate Buton Metni{% endif %}</label>
+                                <input type="text" name="affiliate_cta_title" dir="ltr" value="{{ settings_obj.affiliate_cta_title }}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">{% if panel_lang == 'fa' %}لینک رفرال / همکاری در فروش (مثلاً Binance TR / BtcTurk){% else %}Affiliate / Referans Linki (Örn: Binance TR, BtcTurk, Midas){% endif %}</label>
+                                <input type="url" name="affiliate_cta_url" dir="ltr" value="{{ settings_obj.affiliate_cta_url }}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button
+                    type="submit"
+                    class="w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-3.5 rounded-2xl transition shadow-lg shadow-rose-600/25 text-sm"
+                >
+                    <i class="fa-solid fa-floppy-disk mr-1.5"></i>
+                    {% if panel_lang == 'fa' %}ذخیره تمامی تنظیمات سامانه{% else %}Tüm Ayarları Kaydet{% endif %}
+                </button>
+            </form>
+
+            <!-- Sync Logs Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-900 text-white p-4 flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-emerald-400"></i>
+                    <h3 class="text-sm font-black">{% if panel_lang == 'fa' %}تاریخچه استخراج از Google Trends{% else %}Google Trends Senkronizasyon Geçmişi{% endif %}</h3>
+                </div>
+                <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto text-xs">
+                    {% for log in logs %}
+                        <div class="p-3.5 space-y-1">
+                            <div class="flex items-center justify-between font-bold">
+                                <span class="text-slate-900">{{ log.trends_fetched }} Trend • {{ log.articles_created }} Yeni Haber</span>
+                                <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded text-[10px]">{{ log.trigger_type }}</span>
+                            </div>
+                            <div class="text-slate-400 text-[11px]" dir="ltr">
+                                {{ log.started_at|date:"Y-m-d H:i:s" }}
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div class="p-6 text-center text-slate-400">Henüz kayıt yok.</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+<!-- INSTAGRAM POST & CAPTION STUDIO MODAL -->
+<div id="igStudioModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+        <div class="bg-gradient-to-r from-pink-600 via-rose-600 to-amber-500 text-white px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <i class="fa-brands fa-instagram text-2xl"></i>
+                <div>
+                    <h3 class="text-base font-black">TRENDODAK Instagram Post & Caption Stüdyosu (1080x1080 HD)</h3>
+                    <p id="igModalStatus" class="text-xs text-white/90">Özel 1080x1080 kare post görseli ve Türkçe açıklama/hashtag metni hazır.</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeInstagramModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            <!-- Left 6 Cols: 1080x1080 Post Image Preview & Download -->
+            <div class="md:col-span-6 space-y-3">
+                <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-square shadow-md">
+                    <img id="igModalImage" src="" alt="Instagram Post" class="w-full h-full object-cover">
+                </div>
+                <div class="flex items-center gap-2">
+                    <a id="igModalDownloadBtn" href="#" download class="flex-1 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white text-xs font-black py-3 rounded-xl text-center transition shadow">
+                        <i class="fa-solid fa-download mr-1.5"></i>1080x1080 Post Görselini İndir
+                    </a>
+                    <a id="igModalOpenTabBtn" href="#" target="_blank" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-3 rounded-xl transition">
+                        <i class="fa-solid fa-up-right-from-square"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Right 6 Cols: Ready-to-Post Turkish Caption & Hashtags -->
+            <div class="md:col-span-6 space-y-3" dir="ltr">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-slate-700 uppercase">Hazır Instagram Açıklaması & Hashtagler</span>
+                    <button
+                        type="button"
+                        onclick="copyIgCaption(this)"
+                        class="bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5"
+                    >
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Metni Kopyala</span>
+                    </button>
+                </div>
+                <textarea
+                    id="igModalCaption"
+                    rows="13"
+                    readonly
+                    class="w-full p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs text-slate-800 font-medium leading-relaxed focus:outline-none"
+                ></textarea>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- YOUTUBE SHORTS (9:16 VERTICAL VIDEO) STUDIO & UPLOADER MODAL -->
+<div id="ytShortModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[94vh] flex flex-col">
+        <div class="bg-gradient-to-r from-red-700 via-rose-600 to-slate-950 text-white px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <i class="fa-brands fa-youtube text-3xl text-white"></i>
+                <div>
+                    <h3 class="text-base font-black">TRENDODAK YouTube Shorts Stüdyosu (1080x1920 9:16 HD MP4)</h3>
+                    <p id="ytModalStatus" class="text-xs text-white/90">Sesli kısa haber videosu hazır.</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeYtShortModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            <!-- Left 5 Cols: Vertical 9:16 Video Player + Download + Upload -->
+            <div class="md:col-span-5 space-y-3">
+                <div class="rounded-2xl overflow-hidden border-2 border-slate-900 bg-black aspect-[9/16] max-h-[460px] mx-auto shadow-lg">
+                    <video id="ytModalVideo" src="" controls playsinline class="w-full h-full object-contain"></video>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <a id="ytModalDownloadBtn" href="#" download class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-black py-2.5 rounded-xl text-center transition">
+                        <i class="fa-solid fa-download mr-1"></i>MP4 İndir
+                    </a>
+                    <button type="button" id="ytModalRegenBtn" onclick="regenerateCurrentShort()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-2.5 rounded-xl transition">
+                        <i class="fa-solid fa-arrows-rotate mr-1"></i>Yeniden Üret
+                    </button>
+                </div>
+                <button
+                    type="button"
+                    id="ytModalUploadBtn"
+                    onclick="uploadCurrentShortToYoutube()"
+                    class="w-full bg-red-600 hover:bg-red-500 text-white text-xs font-black py-3 rounded-xl transition shadow-md flex items-center justify-center gap-2"
+                >
+                    <i class="fa-brands fa-youtube text-base"></i>
+                    <span>YouTube Kanalına (Shorts) Şimdi Yükle</span>
+                </button>
+                <a id="ytModalWatchLink" href="#" target="_blank" class="hidden w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black py-2.5 rounded-xl text-center transition">
+                    <i class="fa-solid fa-up-right-from-square mr-1"></i>YouTube Shorts'ta İzle
+                </a>
+            </div>
+
+            <!-- Right 7 Cols: Ready-Made YouTube Shorts Title, Description & Tags -->
+            <div class="md:col-span-7 space-y-3.5" dir="ltr">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-extrabold text-slate-700 uppercase">YouTube Shorts Başlığı (#Shorts)</span>
+                        <button type="button" onclick="copyFieldText('ytModalTitle', this)" class="text-[11px] font-bold text-rose-600 hover:underline">Kopyala</button>
+                    </div>
+                    <input id="ytModalTitle" type="text" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-extrabold text-slate-700 uppercase">YouTube Shorts Açıklaması</span>
+                        <button type="button" onclick="copyFieldText('ytModalDesc', this)" class="text-[11px] font-bold text-rose-600 hover:underline">Kopyala</button>
+                    </div>
+                    <textarea id="ytModalDesc" rows="10" readonly class="w-full p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 leading-relaxed"></textarea>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-extrabold text-slate-700 uppercase">YouTube SEO Etiketleri (Tags)</span>
+                        <button type="button" onclick="copyFieldText('ytModalTags', this)" class="text-[11px] font-bold text-rose-600 hover:underline">Kopyala</button>
+                    </div>
+                    <input id="ytModalTags" type="text" readonly class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] text-slate-700">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrfToken = "{{ csrf_token }}";
+
+function showSyncStatus(msg, isLoading = true) {
+    const box = document.getElementById("syncStatusBox");
+    const txt = document.getElementById("syncStatusText");
+    const spin = document.getElementById("syncSpinner");
+    box.classList.remove("hidden");
+    txt.textContent = msg;
+    if (isLoading) {
+        spin.className = "fa-solid fa-circle-notch fa-spin text-rose-500 text-lg";
+    } else {
+        spin.className = "fa-solid fa-circle-check text-emerald-400 text-lg";
+    }
+}
+
+async function triggerTrendsSync(trendsOnly = false, geo = '', source = '') {
+    const btnFull = document.getElementById("btnFullSync");
+    const btnOnly = document.getElementById("btnTrendsOnly");
+    btnFull.disabled = true;
+    btnOnly.disabled = true;
+
+    const srcLabel = source ? `[${source.toUpperCase()}]` : (geo ? `(${geo})` : "(Google Trends + Ajanslar + Google News + X)");
+    showSyncStatus(
+        trendsOnly
+            ? `${srcLabel} üzerinden anlık gündem listesi güncelleniyor...`
+            : `${srcLabel} verileri çekiliyor, Türkçe SEO makaleleri ve 1200x675 haber kartları üretiliyor...`,
+        true
+    );
+
+    try {
+        const formData = new FormData();
+        formData.append("trends_only", trendsOnly ? "true" : "false");
+        if (geo) formData.append("geo", geo);
+        if (source) formData.append("source", source);
+        const resp = await fetch("{% url 'news:api_sync_trends' %}", {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+            body: formData,
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            showSyncStatus(data.message, false);
+            setTimeout(() => window.location.reload(), 1200);
+        } else {
+            showSyncStatus("Sunucu hatası.", false);
+            btnFull.disabled = false;
+            btnOnly.disabled = false;
+        }
+    } catch (e) {
+        showSyncStatus("Hata: " + e.message, false);
+        btnFull.disabled = false;
+        btnOnly.disabled = false;
+    }
+}
+
+async function triggerBatchEnhance() {
+    const btn = document.getElementById("btnBatchEnhance");
+    btn.disabled = true;
+    showSyncStatus("Tüm haberler için 1200x675 özel haber kartı üretiliyor ve anlık indeksleme gönderiliyor...", true);
+
+    try {
+        const resp = await fetch("{% url 'news:api_batch_enhance_all' %}", {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            showSyncStatus(data.message, false);
+            setTimeout(() => window.location.reload(), 1200);
+        } else {
+            btn.disabled = false;
+        }
+    } catch (e) {
+        showSyncStatus("Hata: " + e.message, false);
+        btn.disabled = false;
+    }
+}
+
+let activeYtArticleId = null;
+
+async function triggerBatchShorts() {
+    const btn = document.getElementById("btnBatchShorts");
+    btn.disabled = true;
+    showSyncStatus("Son 5 haber için 1080x1920 sesli 9:16 YouTube Shorts videoları FFmpeg ile hazırlanıyor (yaklaşık 25-40 saniye)...", true);
+
+    try {
+        const resp = await fetch("{% url 'news:api_batch_generate_shorts' %}", {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        showSyncStatus(data.message, false);
+        setTimeout(() => window.location.reload(), 1200);
+    } catch (e) {
+        showSyncStatus("Hata: " + e.message, false);
+        btn.disabled = false;
+    }
+}
+
+async function openYoutubeShortStudio(articleId, btnEl, force = false, action = "generate") {
+    activeYtArticleId = articleId;
+    const orig = btnEl ? btnEl.innerHTML : null;
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    }
+    showSyncStatus(
+        action === "upload"
+            ? "Short video YouTube Data API v3 üzerinden YouTube kanalınıza yükleniyor..."
+            : "1080x1920 9:16 sesli YouTube Short videosu (Türkçe spiker + altyazı + animasyon) üretiliyor...",
+        true
+    );
+
+    try {
+        const formData = new FormData();
+        formData.append("action", action);
+        formData.append("force", force ? "true" : "false");
+        const resp = await fetch(`/panel/api/article/${articleId}/youtube-short/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+            body: formData,
+        });
+        const data = await resp.json();
+        if (btnEl && orig) {
+            btnEl.innerHTML = orig;
+            btnEl.disabled = false;
+        }
+        if (data.ok) {
+            showSyncStatus(data.message, false);
+            const vid = document.getElementById("ytModalVideo");
+            vid.src = data.video_url + "?t=" + Date.now();
+            vid.load();
+            document.getElementById("ytModalDownloadBtn").href = data.video_url;
+            document.getElementById("ytModalTitle").value = data.yt_title;
+            document.getElementById("ytModalDesc").value = data.yt_description;
+            document.getElementById("ytModalTags").value = data.yt_tags;
+            document.getElementById("ytModalStatus").textContent = data.message;
+
+            const watchLink = document.getElementById("ytModalWatchLink");
+            if (data.youtube_short_url) {
+                watchLink.href = data.youtube_short_url;
+                watchLink.classList.remove("hidden");
+                watchLink.classList.add("block");
+            } else {
+                watchLink.classList.add("hidden");
+                watchLink.classList.remove("block");
+            }
+            document.getElementById("ytShortModal").classList.remove("hidden");
+        }
+    } catch (e) {
+        if (btnEl && orig) {
+            btnEl.innerHTML = orig;
+            btnEl.disabled = false;
+        }
+        showSyncStatus("Hata: " + e.message, false);
+    }
+}
+
+function regenerateCurrentShort() {
+    if (!activeYtArticleId) return;
+    const btn = document.getElementById("ytModalRegenBtn");
+    openYoutubeShortStudio(activeYtArticleId, btn, true, "generate");
+}
+
+function uploadCurrentShortToYoutube() {
+    if (!activeYtArticleId) return;
+    const btn = document.getElementById("ytModalUploadBtn");
+    openYoutubeShortStudio(activeYtArticleId, btn, false, "upload");
+}
+
+function closeYtShortModal() {
+    const vid = document.getElementById("ytModalVideo");
+    if (vid) vid.pause();
+    document.getElementById("ytShortModal").classList.add("hidden");
+}
+
+function copyFieldText(fieldId, btnEl) {
+    const val = document.getElementById(fieldId).value;
+    navigator.clipboard.writeText(val);
+    const orig = btnEl.textContent;
+    btnEl.textContent = "Kopyalandı ✓";
+    setTimeout(() => { btnEl.textContent = orig; }, 1500);
+}
+
+async function openInstagramStudioForArticle(articleId, btnEl) {
+    const orig = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    showSyncStatus("1080x1080 HD Instagram post görseli ve Türkçe açıklama/hashtag metni hazırlanıyor...", true);
+
+    try {
+        const resp = await fetch(`/panel/api/article/${articleId}/instagram/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        btnEl.innerHTML = orig;
+        btnEl.disabled = false;
+        if (data.ok) {
+            showSyncStatus(data.message, false);
+            const imgUrl = data.instagram_image_url + "?t=" + Date.now();
+            document.getElementById("igModalImage").src = imgUrl;
+            document.getElementById("igModalDownloadBtn").href = data.instagram_image_url;
+            document.getElementById("igModalOpenTabBtn").href = data.instagram_image_url;
+            document.getElementById("igModalCaption").value = data.caption;
+            document.getElementById("igModalStatus").textContent = data.message;
+            document.getElementById("igStudioModal").classList.remove("hidden");
+        }
+    } catch (e) {
+        btnEl.innerHTML = orig;
+        btnEl.disabled = false;
+    }
+}
+
+function closeInstagramModal() {
+    document.getElementById("igStudioModal").classList.add("hidden");
+}
+
+function copyIgCaption(btnEl) {
+    const txt = document.getElementById("igModalCaption").value;
+    navigator.clipboard.writeText(txt);
+    const orig = btnEl.innerHTML;
+    btnEl.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> Kopyalandı!';
+    setTimeout(() => { btnEl.innerHTML = orig; }, 1800);
+}
+
+async function generateWatermarkForArticle(articleId, btnEl) {
+    const orig = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    showSyncStatus("1200x675 özel haber kartı tasarlanıyor...", true);
+
+    try {
+        const resp = await fetch(`/panel/api/article/${articleId}/watermark/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        showSyncStatus(data.message, false);
+        setTimeout(() => window.location.reload(), 900);
+    } catch (e) {
+        btnEl.innerHTML = orig;
+        btnEl.disabled = false;
+    }
+}
+
+async function pingIndexForArticle(articleId, btnEl) {
+    const orig = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    showSyncStatus("Google Indexing API & IndexNow bildirimi gönderiliyor...", true);
+
+    try {
+        const resp = await fetch(`/panel/api/article/${articleId}/index/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        showSyncStatus(data.message, false);
+        setTimeout(() => window.location.reload(), 1000);
+    } catch (e) {
+        btnEl.innerHTML = orig;
+        btnEl.disabled = false;
+    }
+}
+
+async function shareSocialForArticle(articleId, btnEl) {
+    const orig = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    showSyncStatus("Haber ve görsel kartı Telegram / X'e gönderiliyor...", true);
+
+    try {
+        const resp = await fetch(`/panel/api/article/${articleId}/social/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        showSyncStatus(data.message, false);
+        btnEl.innerHTML = orig;
+        btnEl.disabled = false;
+    } catch (e) {
+        btnEl.innerHTML = orig;
+        btnEl.disabled = false;
+    }
+}
+
+async function generateForSingleTrend(topicId, force, btnEl) {
+    const origHtml = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    showSyncStatus("Trend için gerçek haber kaynakları taranıyor ve SEO makalesi üretiliyor...", true);
+
+    try {
+        const formData = new FormData();
+        formData.append("force", force ? "true" : "false");
+        const url = `/panel/api/generate/${topicId}/`;
+        const resp = await fetch(url, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+            body: formData,
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            showSyncStatus(data.message, false);
+            setTimeout(() => window.location.reload(), 1000);
+        } else {
+            btnEl.innerHTML = origHtml;
+            btnEl.disabled = false;
+        }
+    } catch (e) {
+        btnEl.innerHTML = origHtml;
+        btnEl.disabled = false;
+    }
+}
+
+async function uploadTopViralShortNow(btnEl) {
+    const origHtml = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>En viral haber seçiliyor ve yükleniyor...</span>';
+    showSyncStatus("🔥 Akıllı Viral Seçici en yüksek skorlu Türkçe haberi seçip 9:16 YouTube Short olarak yüklüyor...", true);
+
+    try {
+        const resp = await fetch("{% url 'news:api_upload_top_viral_short' %}", {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        showSyncStatus(data.message || "İşlem tamamlandı.", false);
+        if (data.ok) {
+            setTimeout(() => window.location.reload(), 1600);
+        } else {
+            btnEl.innerHTML = origHtml;
+            btnEl.disabled = false;
+        }
+    } catch (e) {
+        showSyncStatus("Hata: " + e.message, false);
+        btnEl.innerHTML = origHtml;
+        btnEl.disabled = false;
+    }
+}
+
+async function generateDailyDigestNow(btnEl) {
+    const origHtml = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>16:9 Full HD Bülten üretiliyor (30-60 sn)...</span>';
+    showSyncStatus("🎬 Bugünün en önemli 5 Türkçe haberinden 16:9 Full HD Günün Özeti bülteni + 1280x720 kapak üretiliyor...", true);
+
+    try {
+        const formData = new FormData();
+        formData.append("force", "true");
+        const resp = await fetch("{% url 'news:api_generate_daily_digest' %}", {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+            body: formData,
+        });
+        const data = await resp.json();
+        showSyncStatus(data.message || "Tamamlandı.", false);
+        if (data.ok) {
+            setTimeout(() => window.location.reload(), 1400);
+        } else {
+            btnEl.innerHTML = origHtml;
+            btnEl.disabled = false;
+        }
+    } catch (e) {
+        showSyncStatus("Hata: " + e.message, false);
+        btnEl.innerHTML = origHtml;
+        btnEl.disabled = false;
+    }
+}
+
+async function uploadDailyDigestNow(btnEl) {
+    const origHtml = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>YouTube\'a yükleniyor...</span>';
+    showSyncStatus("▶ 16:9 Günün Özeti videosu + 1280x720 özel kapak YouTube kanalına yükleniyor...", true);
+
+    try {
+        const resp = await fetch("{% url 'news:api_upload_daily_digest' %}", {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        showSyncStatus(data.message || "Tamamlandı.", false);
+        if (data.ok) {
+            setTimeout(() => window.location.reload(), 1600);
+        } else {
+            btnEl.innerHTML = origHtml;
+            btnEl.disabled = false;
+        }
+    } catch (e) {
+        showSyncStatus("Hata: " + e.message, false);
+        btnEl.innerHTML = origHtml;
+        btnEl.disabled = false;
+    }
+}
+
+async function generateCustomKeyword() {
+    const input = document.getElementById("customKeywordInput");
+    const btn = document.getElementById("btnCustomKeyword");
+    const kw = input.value.trim();
+    if (!kw) {
+        alert("Lütfen bir anahtar kelime girin.");
+        return;
+    }
+    btn.disabled = true;
+    showSyncStatus(`'${kw}' için özel SEO haber makalesi üretiliyor...`, true);
+
+    try {
+        const formData = new FormData();
+        formData.append("keyword", kw);
+        const resp = await fetch("{% url 'news:api_custom_keyword_generate' %}", {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+            body: formData,
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            showSyncStatus(data.message, false);
+            setTimeout(() => {
+                window.location.href = data.url;
+            }, 1000);
+        } else {
+            showSyncStatus(data.error || "Hata oluştu", false);
+            btn.disabled = false;
+        }
+    } catch (e) {
+        showSyncStatus("Hata: " + e.message, false);
+        btn.disabled = false;
+    }
+}
+</script>
+{% endblock %}

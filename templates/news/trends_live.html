@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block seo_title %}Google Trends Türkiye, Avrupa ve Dünya Canlı: Şu Anda Trend Olan Aramalar ve Haberler{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8 space-y-6">
+
+    <!-- Page Header -->
+    <div class="bg-slate-950 text-white rounded-2xl p-6 sm:p-8 shadow-lg border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="space-y-2">
+            <div class="inline-flex items-center gap-2 bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full">
+                <i class="fa-brands fa-google"></i>
+                <span>ÇOK ULUSLU GOOGLE TRENDS RADARI (TR • US • DE • GB • AZ)</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black">Şu Anda Türkiye, Avrupa ve Dünyada Trend Olanlar</h1>
+            <p class="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                Türkiye (TR), ABD/Dünya (US), Almanya/Avrupa (DE), İngiltere (GB) ve Azerbaycan (AZ) Google Trends verileri ve Türkçe üretilen anlık SEO haberleri.
+            </p>
+        </div>
+
+        {% if request.user.is_staff %}
+            <a href="{% url 'news:panel_dashboard' %}" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-3 rounded-xl transition flex items-center gap-2 shrink-0 shadow-md">
+                <i class="fa-solid fa-rotate"></i>
+                <span>Yönetim Paneli</span>
+            </a>
+        {% endif %}
+    </div>
+
+    <!-- Source Platform Filter Tabs (Multi-Source Viral Hunter) -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-extrabold">
+        <a href="{% url 'news:trends_live' %}" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition flex items-center gap-1.5 {% if not selected_source %}bg-slate-950 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            <i class="fa-solid fa-layer-group text-rose-500"></i> Tüm Kaynaklar
+        </a>
+        <a href="{% url 'news:trends_live' %}?kaynak=google_trends" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition flex items-center gap-1.5 {% if selected_source == 'google_trends' %}bg-rose-600 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            <i class="fa-brands fa-google"></i> Google Trends
+        </a>
+        <a href="{% url 'news:trends_live' %}?kaynak=son_dakika" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition flex items-center gap-1.5 {% if selected_source == 'son_dakika' %}bg-amber-500 text-slate-950 shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            <i class="fa-solid fa-bolt"></i> Son Dakika Ajanslar (TRT • NTV • CNN • AA • HT)
+        </a>
+        <a href="{% url 'news:trends_live' %}?kaynak=google_news" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition flex items-center gap-1.5 {% if selected_source == 'google_news' %}bg-indigo-600 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            <i class="fa-solid fa-newspaper"></i> Google News Manşetler
+        </a>
+        <a href="{% url 'news:trends_live' %}?kaynak=x_twitter" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition flex items-center gap-1.5 {% if selected_source == 'x_twitter' %}bg-slate-900 text-sky-400 shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            <i class="fa-brands fa-x-twitter"></i> X (Twitter) Türkiye Gündemi
+        </a>
+    </div>
+
+    <!-- Country (Geo) Filter Tabs -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-extrabold">
+        <a href="{% url 'news:trends_live' %}" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition {% if not selected_geo %}bg-rose-600 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            🌍 Tüm Ülkeler
+        </a>
+        <a href="{% url 'news:trends_live' %}?ulke=TR" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition {% if selected_geo == 'TR' %}bg-rose-600 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            🇹🇷 Türkiye (TR)
+        </a>
+        <a href="{% url 'news:trends_live' %}?ulke=US" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition {% if selected_geo == 'US' %}bg-rose-600 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            🇺🇸 ABD & Dünya (US)
+        </a>
+        <a href="{% url 'news:trends_live' %}?ulke=DE" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition {% if selected_geo == 'DE' %}bg-rose-600 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            🇩🇪 Almanya & Gurbetçi (DE)
+        </a>
+        <a href="{% url 'news:trends_live' %}?ulke=GB" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition {% if selected_geo == 'GB' %}bg-rose-600 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            🇬🇧 İngiltere (GB)
+        </a>
+        <a href="{% url 'news:trends_live' %}?ulke=AZ" class="px-4 py-2.5 rounded-xl whitespace-nowrap transition {% if selected_geo == 'AZ' %}bg-rose-600 text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            🇦🇿 Azerbaycan (AZ)
+        </a>
+    </div>
+
+    <!-- Category Filter Pills -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-2 text-xs font-bold">
+        <a href="{% url 'news:trends_live' %}{% if selected_geo %}?ulke={{ selected_geo }}{% endif %}" class="px-3.5 py-2 rounded-xl whitespace-nowrap transition {% if not selected_category %}bg-slate-900 text-white{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+            Tüm Kategoriler ({{ trends|length }})
+        </a>
+        {% for cat in nav_categories %}
+            <a href="{% url 'news:trends_live' %}?kategori={{ cat.slug }}{% if selected_geo %}&ulke={{ selected_geo }}{% endif %}" class="px-3.5 py-2 rounded-xl whitespace-nowrap transition {% if selected_category == cat.slug %}bg-slate-900 text-white{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-100{% endif %}">
+                <i class="fa-solid {{ cat.icon }} mr-1"></i> {{ cat.name }}
+            </a>
+        {% endfor %}
+    </div>
+
+    <!-- Live Google Trends Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+                        <th class="py-3.5 px-4 font-extrabold w-14">#</th>
+                        <th class="py-3.5 px-4 font-extrabold">Ülke</th>
+                        <th class="py-3.5 px-4 font-extrabold">Trend Başlığı (Google Trends)</th>
+                        <th class="py-3.5 px-4 font-extrabold">Arama Hacmi</th>
+                        <th class="py-3.5 px-4 font-extrabold">Kategori</th>
+                        <th class="py-3.5 px-4 font-extrabold">İlgili Aramalar</th>
+                        <th class="py-3.5 px-4 font-extrabold text-right">Türkçe Haber & İşlem</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-sm">
+                    {% for trend in trends %}
+                        <tr class="hover:bg-rose-50/40 transition">
+                            <td class="py-4 px-4">
+                                <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black {% if trend.rank <= 3 %}bg-rose-600 text-white{% else %}bg-slate-100 text-slate-700{% endif %}">
+                                    {{ trend.rank }}
+                                </span>
+                            </td>
+                            <td class="py-4 px-4 whitespace-nowrap">
+                                <div class="flex flex-col gap-1">
+                                    <span class="{{ trend.source_info.badge_cls }} text-[10px] font-extrabold px-2 py-0.5 rounded-md w-max flex items-center gap-1">
+                                        <i class="{{ trend.source_info.icon }}"></i> {{ trend.source_info.label }}
+                                    </span>
+                                    <span class="bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-extrabold px-2 py-0.5 rounded-md w-max">
+                                        {{ trend.geo_display_badge }}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="py-4 px-4">
+                                <a href="{% url 'news:trend_go_or_generate' trend.id %}" class="font-extrabold text-slate-900 hover:text-rose-600 text-base block">
+                                    {{ trend.keyword }}
+                                </a>
+                                <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                                    <span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle text-[7px] mr-1"></i>Aktif Trend</span>
+                                    {% if trend.trend_started_at %}
+                                        <span>• {{ trend.trend_started_at|timesince }} önce başladı</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="py-4 px-4">
+                                <div class="font-black text-slate-900 text-sm">{{ trend.search_volume_display }}</div>
+                                <div class="text-xs font-bold text-emerald-600">
+                                    <i class="fa-solid fa-arrow-trend-up mr-0.5"></i>+%{{ trend.growth_rate }}
+                                </div>
+                            </td>
+                            <td class="py-4 px-4">
+                                {% if trend.category %}
+                                    <span class="bg-slate-100 text-slate-800 text-xs font-bold px-2.5 py-1 rounded-lg">
+                                        {{ trend.category.name }}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="py-4 px-4 max-w-md">
+                                <div class="flex flex-wrap gap-1.5">
+                                    {% for rq in trend.related_queries|slice:":5" %}
+                                        <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">
+                                            {{ rq }}
+                                        </span>
+                                    {% endfor %}
+                                    {% if trend.related_queries|length > 5 %}
+                                        <span class="text-[11px] text-rose-600 font-bold">+{{ trend.related_queries|length|add:"-5" }} sorgu</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="py-4 px-4 text-right whitespace-nowrap">
+                                {% if trend.article %}
+                                    <a href="{{ trend.article.get_absolute_url }}" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-sm">
+                                        <i class="fa-solid fa-book-open"></i>
+                                        <span>Haberi Oku (SEO {{ trend.article.seo_score }})</span>
+                                    </a>
+                                {% else %}
+                                    <a href="{% url 'news:trend_go_or_generate' trend.id %}" class="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-sm">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                        <span>Türkçe Üret & Oku</span>
+                                    </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="py-12 text-center text-slate-400">
+                                Bu ülke/kategori filtresinde henüz trend verisi yok.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

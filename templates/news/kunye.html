@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block seo_title %}Künye ve Yasal Bildirim — {{ site_settings.site_name|default:"TRENDODAK" }}{% endblock %}
+{% block seo_description %}TRENDODAK resmi künye bilgileri, yayın ilkeleri ve 5651 sayılı kanun kapsamında yasal bildirim sayfası.{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-10 space-y-8">
+
+    <div class="bg-slate-950 text-white rounded-3xl p-7 sm:p-10 shadow-lg border border-slate-800 space-y-2">
+        <span class="bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">KURUMSAL & YASAL</span>
+        <h1 class="text-2xl sm:text-4xl font-black pt-1">Künye (Yayın ve İmtiyaz Bilgileri)</h1>
+        <p class="text-xs sm:text-sm text-slate-300">
+            5651 Sayılı İnternet Ortamında Yapılan Yayınların Düzenlenmesi Hakkında Kanun gereğince zorunlu künye ve iletişim bilgileri.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <span class="text-[11px] font-extrabold text-rose-600 uppercase">YAYIN ADI & ALAN ADI</span>
+            <div class="text-lg font-black text-slate-900 mt-1">{{ site_settings.site_name|default:"TRENDODAK" }}</div>
+            <div class="text-xs text-slate-500 mt-0.5">{{ site_settings.site_domain|default:"https://trendodak.com" }}</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <span class="text-[11px] font-extrabold text-rose-600 uppercase">İMTİYAZ SAHİBİ & YAYINCI</span>
+            <div class="text-lg font-black text-slate-900 mt-1">TrendOdak Dijital Medya Grubu</div>
+            <div class="text-xs text-slate-500 mt-0.5">Dijital Yayıncılık ve Gündem Analiz Platformu</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <span class="text-[11px] font-extrabold text-rose-600 uppercase">GENEL YAYIN YÖNETMENİ & SORUMLU MÜDÜR</span>
+            <div class="text-lg font-black text-slate-900 mt-1">TrendOdak Haber Merkezi</div>
+            <div class="text-xs text-slate-500 mt-0.5">Editöryal Masası & İçerik Otomasyon Yönetimi</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <span class="text-[11px] font-extrabold text-rose-600 uppercase">RESMİ E-POSTA & İLETİŞİM</span>
+            <div class="text-lg font-black text-slate-900 mt-1">iletisim@trendodak.com</div>
+            <div class="text-xs text-slate-500 mt-0.5">Hukuki Bildirim & Uyar-Kaldır: hukuk@trendodak.com</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <span class="text-[11px] font-extrabold text-rose-600 uppercase">YER SAĞLAYICI (HOSTING) & CDN</span>
+            <div class="text-base font-black text-slate-900 mt-1">Cloudflare, Inc. & Avrupa Bulut Veri Merkezi</div>
+            <div class="text-xs text-slate-500 mt-0.5">7/24 Yüksek Güvenlikli Bulut Altyapısı</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <span class="text-[11px] font-extrabold text-rose-600 uppercase">YAYIN İLKESİ & HABER KAYNAKLARI</span>
+            <div class="text-base font-black text-slate-900 mt-1">Google Trends & Ulusal Haber Ajansları</div>
+            <div class="text-xs text-slate-500 mt-0.5">TRT, AA, NTV, CNN Türk ve Açık Kaynak Verileri</div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4 text-sm text-slate-700 leading-relaxed">
+        <h2 class="text-lg font-black text-slate-900 border-l-4 border-rose-600 pl-3">Yasal Uyarı ve Basın İlkeleri (5651 & 5846 Sayılı Kanun)</h2>
+        <p>
+            <strong>{{ site_settings.site_name|default:"TRENDODAK" }}</strong>, Türkiye Cumhuriyeti yasalarına, 5651 sayılı İnternet Ortamında Yapılan Yayınların Düzenlenmesi ve Bu Yayınlar Yoluyla İşlenen Suçlarla Mücadele Edilmesi Hakkında Kanun hükümlerine ve Basın Meslek İlkelerine tam uyum içinde yayın yapmaktadır.
+        </p>
+        <p>
+            Sitemizde yer alan haberler ve gündem analizleri; Google Trends arama istatistikleri, kamuoyuna açık resmi açıklamalar ve ulusal haber ajanslarının (TRT Haber, Anadolu Ajansı, NTV, CNN Türk vb.) açık RSS beslemelerinden kaynak gösterilerek ve özgünleştirilerek derlenmektedir.
+        </p>
+        <p>
+            Sitemizde yayınlanan içeriklerin veya görsellerin telif haklarını ihlal ettiğini ya da kişilik haklarına aykırı olduğunu düşünen hak sahipleri, <strong>Uyar-Kaldır Prensibi</strong> çerçevesinde <a href="{% url 'news:iletisim' %}" class="text-rose-600 font-bold underline">İletişim ve Uyar-Kaldır</a> sayfası üzerinden veya <strong>hukuk@trendodak.com</strong> adresinden bize ulaşabilirler. Talepler en geç 24 saat içinde incelenerek gerekli işlem yapılır.
+        </p>
+    </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block seo_title %}"{{ query }}" Arama Sonuçları — TRENDHABER TÜRKİYE{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <span class="text-xs font-extrabold uppercase text-rose-600">ARAMA & TREND SORGULAMA</span>
+            <h1 class="text-2xl font-black text-slate-900 mt-1">
+                {% if query %}"{{ query }}" İçin Sonuçlar{% else %}Tüm Trend Haberler{% endif %}
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">{{ articles|length }} haber makalesi bulundu.</p>
+        </div>
+
+        <form action="{% url 'news:search' %}" method="get" class="flex items-center gap-2 w-full sm:w-96">
+            <input
+                type="text"
+                name="q"
+                value="{{ query }}"
+                placeholder="Başka bir trend ara..."
+                class="flex-1 px-4 py-2.5 text-sm bg-slate-100 rounded-xl border border-slate-200 focus:bg-white focus:border-rose-500 focus:outline-none"
+            >
+            <button type="submit" class="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition">
+                Ara
+            </button>
+        </form>
+    </div>
+
+    {% if matching_trends %}
+        <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-3">
+            <div class="text-xs font-extrabold text-rose-400 uppercase">Eşleşen Google Trends Başlıkları:</div>
+            <div class="flex flex-wrap gap-2">
+                {% for t in matching_trends %}
+                    <a href="{% url 'news:trend_go_or_generate' t.id %}" class="bg-slate-800 hover:bg-rose-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-2">
+                        <span>#{{ t.rank }} {{ t.keyword }}</span>
+                        <span class="text-emerald-400">{{ t.search_volume_display }}</span>
+                        <span class="text-[10px] bg-white/10 px-2 py-0.5 rounded">{% if t.article %}Habere Git{% else %}Üret & Oku{% endif %}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for article in articles %}
+            <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col group">
+                <a href="{{ article.get_absolute_url }}" class="aspect-[16/9] bg-slate-100 overflow-hidden block">
+                    <img
+                        src="{{ article.featured_image_url }}"
+                        alt="{{ article.image_alt }}"
+                        onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=800&q=80';"
+                        class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    >
+                </a>
+                <div class="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                        <span class="text-[11px] font-bold text-rose-600 uppercase">{{ article.focus_keyword }}</span>
+                        <h2 class="text-base font-extrabold text-slate-900 group-hover:text-rose-600 transition line-clamp-2 mt-1 mb-2">
+                            <a href="{{ article.get_absolute_url }}">{{ article.title }}</a>
+                        </h2>
+                        <p class="text-xs text-slate-500 line-clamp-2">{{ article.summary }}</p>
+                    </div>
+                    <div class="pt-3 mt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>{{ article.published_at|timesince }} önce</span>
+                        <span class="text-emerald-600 font-bold">SEO {{ article.seo_score }}</span>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <div class="col-span-3 bg-white rounded-2xl p-10 text-center border border-slate-200">
+                <p class="text-slate-500 text-sm">Aramanızla eşleşen haber bulunamadı.</p>
+            </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

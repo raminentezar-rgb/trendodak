@@ -1,0 +1,15 @@
+[Unit]
+Description=TRENDHABER TURKIYE Google Trends Auto-Pilot Worker
+After=network.target postgresql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/trendhaber
+EnvironmentFile=/var/www/trendhaber/.env
+ExecStart=/bin/sh -c 'while true; do /var/www/trendhaber/venv/bin/python manage.py fetch_trends --max-articles 10; sleep 900; done'
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

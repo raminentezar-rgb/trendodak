@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block seo_title %}{{ category.name }} Haberleri — Son Dakika Google Trends Türkiye Gündemi{% endblock %}
+{% block seo_description %}{{ category.description }}{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+
+    <!-- Category Header Banner -->
+    <div class="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-800 shadow-md">
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-rose-600 flex items-center justify-center text-white text-2xl shrink-0">
+                <i class="fa-solid {{ category.icon }}"></i>
+            </div>
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-rose-400">KATEGORİ GÜNDEMİ</span>
+                <h1 class="text-2xl sm:text-3xl font-black">{{ category.name }} Haberleri</h1>
+                <p class="text-xs sm:text-sm text-slate-300 mt-1">{{ category.description }}</p>
+            </div>
+        </div>
+        <div class="bg-slate-800 px-4 py-2.5 rounded-xl text-xs font-bold text-slate-300 shrink-0">
+            Toplam <span class="text-white font-black">{{ articles|length }}</span> Haber
+        </div>
+    </div>
+
+    <!-- Category Trending Keywords Bar -->
+    {% if category_trends %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3 overflow-x-auto">
+            <span class="text-xs font-extrabold text-rose-600 whitespace-nowrap flex items-center gap-1.5">
+                <i class="fa-solid fa-fire"></i> Bu Kategorideki Trendler:
+            </span>
+            {% for t in category_trends %}
+                <a href="{% url 'news:trend_go_or_generate' t.id %}" class="text-xs bg-slate-100 hover:bg-rose-600 text-slate-800 hover:text-white font-bold px-3 py-1.5 rounded-lg whitespace-nowrap transition flex items-center gap-1.5">
+                    <span>#{{ t.keyword }}</span>
+                    <span class="text-[10px] text-emerald-600 group-hover:text-white">{{ t.search_volume_display }}</span>
+                </a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- Articles Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for article in articles %}
+            <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col group">
+                <a href="{{ article.get_absolute_url }}" class="aspect-[16/9] bg-slate-100 overflow-hidden block relative">
+                    <img
+                        src="{{ article.featured_image_url }}"
+                        alt="{{ article.image_alt }}"
+                        onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=800&q=80';"
+                        class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    >
+                    {% if article.trending_topic %}
+                        <span class="absolute bottom-2.5 right-2.5 bg-slate-950/90 text-emerald-400 text-[10px] font-extrabold px-2.5 py-1 rounded-md">
+                            {{ article.trending_topic.search_volume_display }} Arama
+                        </span>
+                    {% endif %}
+                </a>
+                <div class="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                        <span class="text-[11px] font-bold text-rose-600 uppercase">Trend: {{ article.focus_keyword }}</span>
+                        <h2 class="text-base font-extrabold text-slate-900 group-hover:text-rose-600 transition line-clamp-2 mt-1 mb-2 leading-snug">
+                            <a href="{{ article.get_absolute_url }}">{{ article.title }}</a>
+                        </h2>
+                        <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                            {{ article.summary }}
+                        </p>
+                    </div>
+                    <div class="pt-3 mt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>{{ article.published_at|timesince }} önce</span>
+                        <span class="text-emerald-600 font-bold">SEO {{ article.seo_score }}/100</span>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <div class="col-span-3 bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
+                <p class="text-slate-500 text-sm">Bu kategoride henüz üretilmiş haber bulunmuyor.</p>
+                {% if category_trends %}
+                    <p class="text-xs text-slate-400">Yukarıdaki trend başlıklarından birine tıklayarak saniyeler içinde haber üretebilirsiniz.</p>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

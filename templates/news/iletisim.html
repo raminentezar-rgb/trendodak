@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block seo_title %}İletişim, Telif Hakları ve Uyar-Kaldır İlkeleri — {{ site_settings.site_name|default:"TRENDODAK" }}{% endblock %}
+{% block seo_description %}TRENDODAK iletişim formu, reklam işbirliği ve 5651 / 5846 sayılı kanunlar kapsamında Uyar-Kaldır telif bildirim merkezi.{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-10 space-y-8">
+
+    <div class="bg-slate-950 text-white rounded-3xl p-7 sm:p-10 shadow-lg border border-slate-800 space-y-2">
+        <span class="bg-amber-500 text-slate-950 text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">İLETİŞİM & UYAR-KALDIR MERKEZİ</span>
+        <h1 class="text-2xl sm:text-4xl font-black pt-1">İletişim, Reklam ve Uyar-Kaldır Bildirimi</h1>
+        <p class="text-xs sm:text-sm text-slate-300">
+            Haber ihbarı, tanıtım yazısı & reklam işbirliği veya 5846 sayılı kanun kapsamında Uyar-Kaldır başvurularınız için bize ulaşın.
+        </p>
+    </div>
+
+    {% if submitted %}
+        <div class="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-sm flex items-center gap-3 shadow-sm">
+            <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+            <span>Mesajınız ve başvurunuz Haber & Hukuk Merkezimize başarıyla iletilmiştir. En geç 24 saat içinde dönüş yapılacaktır.</span>
+        </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+        <!-- Contact & Takedown Request Form (7 Cols) -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+            <h2 class="text-lg font-black text-slate-900 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-envelope-open-text text-rose-600"></i>
+                <span>Online Başvuru & İletişim Formu</span>
+            </h2>
+
+            <form method="post" class="space-y-4 text-xs sm:text-sm">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Adınız Soyadınız / Kurum Adı *</label>
+                        <input type="text" name="name" required placeholder="Ad Soyad" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-rose-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">E-Posta Adresiniz *</label>
+                        <input type="email" name="email" required placeholder="ornek@eposta.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-rose-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Başvuru Konusu *</label>
+                    <select name="subject" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-rose-500 focus:outline-none font-semibold">
+                        <option value="reklam">💰 Reklam, Banner & Tanıtım Yazısı İşbirliği</option>
+                        <option value="uyar_kaldir">⚖️ Uyar-Kaldır (Telif Hakkı / İçerik Kaldırma Talebi)</option>
+                        <option value="ihbar">📰 Haber İhbarı & Basın Bülteni</option>
+                        <option value="genel">💬 Genel Görüş ve Öneri</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">İlgili Haber URL Adresi (Varsa)</label>
+                    <input type="url" name="url" placeholder="https://trendodak.com/haber/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-rose-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Mesajınız / Açıklamanız *</label>
+                    <textarea name="message" rows="4" required placeholder="Talebinizi detaylı olarak yazınız..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-rose-500 focus:outline-none"></textarea>
+                </div>
+
+                <button type="submit" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-3.5 rounded-xl transition shadow-md shadow-rose-600/20">
+                    <i class="fa-solid fa-paper-plane mr-1.5"></i> Başvuruyu Gönder
+                </button>
+            </form>
+        </div>
+
+        <!-- Uyar-Kaldır Legal Shield Info (5 Cols) -->
+        <div class="lg:col-span-5 space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <div class="flex items-center gap-2 text-rose-600 font-black uppercase text-xs">
+                    <i class="fa-solid fa-scale-balanced text-base"></i>
+                    <span>Uyar ve Kaldır (Notice & Takedown) İlkesi</span>
+                </div>
+                <p>
+                    <strong>{{ site_settings.site_name|default:"TRENDODAK" }}</strong>, 5651 sayılı kanun ve 5846 sayılı Fikir ve Sanat Eserleri Kanunu'na uygun olarak <strong>"Uyar-Kaldır"</strong> prensibini benimsemiştir.
+                </p>
+                <p>
+                    Sitemizde yer alan herhangi bir haberin, metnin veya görselin telif haklarınızı ya da kişilik haklarınızı ihlal ettiğini düşünüyorsanız, ilgili haberin bağlantısı (URL) ile birlikte yandaki formdan veya <strong>hukuk@trendodak.com</strong> adresinden bize bildirmeniz yeterlidir.
+                </p>
+                <p class="font-bold text-slate-900 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <i class="fa-solid fa-clock text-emerald-600 mr-1"></i>
+                    Resmi kurum, ajans veya hak sahiplerinden gelen bildirimler en geç <strong>24 saat</strong> içerisinde incelenerek içerik yayından kaldırılır veya düzeltilir.
+                </p>
+            </div>
+
+            <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-sm space-y-3 text-xs">
+                <h3 class="text-sm font-black text-amber-400 uppercase">Doğrudan E-Posta Kanalları</h3>
+                <div class="space-y-2 text-slate-300">
+                    <div><strong class="text-white">Genel İletişim:</strong> iletisim@trendodak.com</div>
+                    <div><strong class="text-white">Reklam & Tanıtım Yazısı:</strong> reklam@trendodak.com</div>
+                    <div><strong class="text-white">Hukuk & Uyar-Kaldır:</strong> hukuk@trendodak.com</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

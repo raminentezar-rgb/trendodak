@@ -1,0 +1,689 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-6 space-y-10">
+
+    <!-- TOP STATUS & QUICK SYNC BANNER -->
+    <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-rose-950 rounded-2xl p-4 sm:p-5 text-white shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-700/60">
+        <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-rose-600/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
+                <i class="fa-solid fa-tower-broadcast text-xl animate-pulse"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-extrabold uppercase tracking-wider bg-rose-600 text-white px-2 py-0.5 rounded">CANLI AKIŞ</span>
+                    <h1 class="text-sm sm:text-base font-bold text-white">Google Trends Türkiye "Şu Anda Trend Olanlar" Anlık Haber Otomasyonu</h1>
+                </div>
+                <p class="text-xs text-slate-300 mt-0.5">
+                    Sistemde şu an <strong>{{ total_trends_count }}</strong> canlı Google Trend başlığı ve <strong>{{ total_articles_count }}</strong> SEO uyumlu haber makalesi yayında.
+                    {% if site_settings.last_sync_at %}Son senkronizasyon: <span class="text-emerald-400 font-semibold">{{ site_settings.last_sync_at|timesince }} önce</span>{% endif %}
+                </p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+            <a href="{% url 'news:trends_live' %}" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition whitespace-nowrap">
+                <i class="fa-solid fa-list-ol mr-1"></i> Tüm Trendler ({{ total_trends_count }})
+            </a>
+            {% if request.user.is_staff %}
+                <a href="{% url 'news:panel_dashboard' %}" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-md shadow-rose-600/30 whitespace-nowrap">
+                    <i class="fa-solid fa-rotate mr-1"></i> Yönetim Paneli
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- TOP LEADERBOARD AD SLOT (Header 728x90 / Responsive AdSense or Banner) -->
+    {% if site_settings.ads_enabled %}
+        {% if site_settings.header_ad_code %}
+            <div class="w-full flex justify-center overflow-hidden rounded-2xl bg-white border border-slate-200 p-2 shadow-sm">
+                {{ site_settings.header_ad_code|safe }}
+            </div>
+        {% elif site_settings.show_demo_ads %}
+            <div class="relative rounded-2xl overflow-hidden bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-indigo-500/30 p-4 text-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <span class="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0">REKLAM • 728x90</span>
+                    <div>
+                        <div class="text-sm font-extrabold text-white">TRENDODAK Üst Manşet Reklam & Google AdSense Alanı</div>
+                        <p class="text-xs text-slate-300">Yönetim Panelinden (/panel/) kendi Google AdSense kodunuzu veya sponsorlu banner kodunuzu buraya ekleyebilirsiniz.</p>
+                    </div>
+                </div>
+                <a href="{{ site_settings.affiliate_cta_url|default:'#' }}" target="_blank" rel="nofollow sponsored" class="bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black px-4 py-2 rounded-xl transition shrink-0">
+                    Sponsorlu İlan →
+                </a>
+            </div>
+        {% endif %}
+    {% endif %}
+
+    <!-- HERO BENTO GRID + LIVE GOOGLE TRENDS SIDEBAR -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT 8 COLS: HERO & SUB-HERO ARTICLES -->
+        <div class="lg:col-span-8 space-y-6">
+            {% if hero_article %}
+                <article class="group relative rounded-2xl overflow-hidden bg-slate-900 shadow-xl border border-slate-200/60">
+                    <a href="{{ hero_article.get_absolute_url }}" class="block relative aspect-[16/9] sm:aspect-[16/8.5] overflow-hidden">
+                        <img
+                            src="{{ hero_article.featured_image_url }}"
+                            alt="{{ hero_article.image_alt }}"
+                            onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80';"
+                            class="w-full h-full object-cover group-hover:scale-105 transition duration-500 opacity-85"
+                        >
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent"></div>
+
+                        <!-- Top Badges -->
+                        <div class="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 flex-wrap">
+                            <div class="flex items-center gap-2">
+                                {% if hero_article.is_breaking %}
+                                    <span class="bg-rose-600 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg uppercase tracking-wider shadow-sm flex items-center gap-1.5">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-white animate-ping"></span> SON DAKİKA
+                                    </span>
+                                {% endif %}
+                                {% if hero_article.category %}
+                                    <span class="bg-slate-900/85 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-lg border border-white/15">
+                                        {{ hero_article.category.name }}
+                                    </span>
+                                {% endif %}
+                            </div>
+
+                            {% if hero_article.trending_topic %}
+                                <div class="bg-emerald-500/90 backdrop-blur-md text-slate-950 text-[11px] font-extrabold px-3 py-1 rounded-lg shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-brands fa-google"></i>
+                                    <span>Trend #{{ hero_article.trending_topic.rank }} • {{ hero_article.trending_topic.search_volume_display }} Arama (+%{{ hero_article.trending_topic.growth_rate }})</span>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Bottom Headline & Summary -->
+                        <div class="absolute bottom-0 inset-x-0 p-5 sm:p-7 text-white">
+                            <div class="flex items-center gap-2 text-xs text-rose-400 font-bold mb-2 uppercase tracking-wide">
+                                <i class="fa-solid fa-fire"></i>
+                                <span>ODAK TREND: {{ hero_article.focus_keyword|upper }}</span>
+                                <span class="text-slate-400">•</span>
+                                <span class="text-slate-300">{{ hero_article.published_at|timesince }} önce</span>
+                            </div>
+                            <h2 class="text-xl sm:text-3xl font-extrabold leading-tight group-hover:text-rose-300 transition mb-2.5">
+                                {{ hero_article.title }}
+                            </h2>
+                            <p class="text-xs sm:text-sm text-slate-200 line-clamp-2 leading-relaxed">
+                                {{ hero_article.summary }}
+                            </p>
+                        </div>
+                    </a>
+                </article>
+            {% endif %}
+
+            <!-- 3 SUB-HERO CARDS -->
+            {% if sub_hero_articles %}
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {% for art in sub_hero_articles %}
+                        <article class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col group">
+                            <a href="{{ art.get_absolute_url }}" class="relative aspect-[16/10] overflow-hidden bg-slate-100 block">
+                                <img
+                                    src="{{ art.featured_image_url }}"
+                                    alt="{{ art.image_alt }}"
+                                    onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=800&q=80';"
+                                    class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                                >
+                                {% if art.trending_topic %}
+                                    <span class="absolute top-2.5 right-2.5 bg-slate-950/85 text-emerald-400 text-[10px] font-extrabold px-2 py-0.5 rounded-md backdrop-blur-sm">
+                                        <i class="fa-solid fa-arrow-trend-up mr-0.5"></i> {{ art.trending_topic.search_volume_display }}
+                                    </span>
+                                {% endif %}
+                                {% if art.category %}
+                                    <span class="absolute bottom-2.5 left-2.5 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">
+                                        {{ art.category.name }}
+                                    </span>
+                                {% endif %}
+                            </a>
+                            <div class="p-4 flex-1 flex flex-col justify-between">
+                                <div>
+                                    <div class="text-[11px] font-bold text-rose-600 uppercase mb-1 flex items-center gap-1">
+                                        <i class="fa-solid fa-hashtag text-[10px]"></i> {{ art.focus_keyword }}
+                                    </div>
+                                    <h3 class="text-sm font-extrabold text-slate-900 group-hover:text-rose-600 transition line-clamp-2 leading-snug">
+                                        <a href="{{ art.get_absolute_url }}">{{ art.title }}</a>
+                                    </h3>
+                                </div>
+                                <div class="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                                    <span><i class="fa-regular fa-clock mr-1"></i>{{ art.published_at|timesince }} önce</span>
+                                    <span class="text-emerald-600 font-bold">SEO {{ art.seo_score }}</span>
+                                </div>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- RIGHT 4 COLS: LIVE GOOGLE TRENDS TURKEY LEADERBOARD -->
+        <aside class="lg:col-span-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full">
+                <!-- Header -->
+                <div class="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-lg bg-rose-600 flex items-center justify-center text-white font-bold">
+                            <i class="fa-brands fa-google"></i>
+                        </span>
+                        <div>
+                            <h2 class="text-sm font-extrabold leading-none">Şu Anda Trend Olanlar</h2>
+                            <p class="text-[11px] text-slate-400 mt-1">Google Trends Türkiye (Anlık)</p>
+                        </div>
+                    </div>
+                    <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span> CANLI
+                    </span>
+                </div>
+
+                <!-- Scrollable Trends List -->
+                <div class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
+                    {% for trend in live_trends|slice:":14" %}
+                        <a href="{% url 'news:trend_go_or_generate' trend.id %}" class="p-3.5 hover:bg-rose-50/50 transition flex items-center justify-between gap-3 group block">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-6 h-6 rounded-md flex items-center justify-center text-xs font-black shrink-0 {% if trend.rank <= 3 %}bg-rose-600 text-white{% else %}bg-slate-100 text-slate-600{% endif %}">
+                                    {{ trend.rank }}
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-sm font-bold text-slate-900 group-hover:text-rose-600 transition truncate">
+                                        {{ trend.keyword }}
+                                    </div>
+                                    <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                                        {% if trend.category %}
+                                            <span class="text-slate-500 font-medium">{{ trend.category.name }}</span>
+                                        {% endif %}
+                                        {% if trend.article %}
+                                            <span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-check"></i> Haber Yayında</span>
+                                        {% else %}
+                                            <span class="text-amber-600 font-semibold"><i class="fa-solid fa-bolt"></i> Tıkla & Üret</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-right shrink-0">
+                                <div class="text-xs font-extrabold text-slate-900">{{ trend.search_volume_display }}</div>
+                                <div class="text-[10px] font-bold text-emerald-600 flex items-center justify-end gap-0.5">
+                                    <i class="fa-solid fa-arrow-trend-up"></i> +%{{ trend.growth_rate }}
+                                </div>
+                            </div>
+                        </a>
+                    {% empty %}
+                        <div class="p-8 text-center text-slate-400 text-sm">
+                            Trend verisi bulunamadı.
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Footer CTA -->
+                <div class="p-3.5 bg-slate-50 border-t border-slate-200/80 mt-auto flex items-center justify-between gap-2">
+                    <a href="{% url 'news:trends_live' %}" class="text-xs font-extrabold text-rose-600 hover:text-rose-700 flex items-center gap-1">
+                        <span>Tüm Canlı Trend Tablosu</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                    {% if request.user.is_staff %}
+                        <a href="{% url 'news:panel_dashboard' %}" class="text-[11px] font-bold bg-slate-900 text-white px-2.5 py-1 rounded-lg hover:bg-slate-800 transition">
+                            Yönetim Paneli
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- LATEST GENERATED NEWS GRID + MOST READ SIDEBAR -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
+        <!-- Main News Stream (8 cols) -->
+        <div class="lg:col-span-8 space-y-6">
+            <div class="flex items-center justify-between border-b-2 border-slate-900 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-3 h-6 bg-rose-600 rounded-sm inline-block"></span>
+                    <h2 class="text-xl font-black text-slate-900 tracking-tight">SON ÜRETİLEN TREND HABERLERİ</h2>
+                </div>
+                <span class="text-xs font-bold text-slate-500">Google Trends Verileriyle Otomatik Güncellenir</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {% for article in latest_articles %}
+                    <article class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col group">
+                        <a href="{{ article.get_absolute_url }}" class="relative aspect-[16/9] bg-slate-100 overflow-hidden block">
+                            <img
+                                src="{{ article.featured_image_url }}"
+                                alt="{{ article.image_alt }}"
+                                onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=800&q=80';"
+                                class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            >
+                            <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                                {% if article.category %}
+                                    <span class="bg-slate-900/90 text-white text-[10px] font-bold px-2.5 py-1 rounded-md backdrop-blur-sm">
+                                        {{ article.category.name }}
+                                    </span>
+                                {% endif %}
+                            </div>
+                            {% if article.trending_topic %}
+                                <div class="absolute bottom-2.5 right-2.5 bg-rose-600/95 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-md shadow">
+                                    <i class="fa-solid fa-fire mr-1"></i>{{ article.trending_topic.search_volume_display }} Arama
+                                </div>
+                            {% endif %}
+                        </a>
+
+                        <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center gap-2 text-[11px] font-bold text-rose-600 uppercase mb-1.5">
+                                    <span><i class="fa-solid fa-bolt mr-1"></i>Trend: {{ article.focus_keyword }}</span>
+                                </div>
+                                <h3 class="text-base font-extrabold text-slate-900 group-hover:text-rose-600 transition line-clamp-2 leading-snug mb-2">
+                                    <a href="{{ article.get_absolute_url }}">{{ article.title }}</a>
+                                </h3>
+                                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                                    {{ article.summary }}
+                                </p>
+                            </div>
+
+                            <div class="pt-3.5 mt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                                <span><i class="fa-regular fa-clock mr-1"></i>{{ article.published_at|timesince }} önce</span>
+                                <div class="flex items-center gap-3">
+                                    <span><i class="fa-regular fa-eye mr-1"></i>{{ article.views_count }}</span>
+                                    <span class="bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded border border-emerald-200">SEO {{ article.seo_score }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                {% empty %}
+                    <div class="col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200">
+                        <p class="text-slate-500 text-sm">Daha fazla haber üretmek için Otomasyon Panelini kullanabilirsiniz.</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Right Sidebar: Most Read & Trending Keyword Cloud (4 cols) -->
+        <div class="lg:col-span-4 space-y-6">
+            <!-- Most Read Articles -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center gap-2 border-b border-slate-100 pb-3 mb-4">
+                    <i class="fa-solid fa-trophy text-amber-500"></i>
+                    <h3 class="text-base font-black text-slate-900">ÇOK OKUNAN TREND HABERLER</h3>
+                </div>
+                <div class="space-y-4">
+                    {% for m_art in most_read_articles %}
+                        <a href="{{ m_art.get_absolute_url }}" class="flex items-start gap-3 group">
+                            <span class="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-rose-600 group-hover:text-white text-slate-700 font-black text-xs flex items-center justify-center shrink-0 transition mt-0.5">
+                                {{ forloop.counter }}
+                            </span>
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-bold text-rose-600 uppercase">{{ m_art.focus_keyword }}</span>
+                                <h4 class="text-xs font-bold text-slate-800 group-hover:text-rose-600 transition line-clamp-2 leading-snug">
+                                    {{ m_art.title }}
+                                </h4>
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- MULTI-SOURCE VIRAL FEED: SON DAKİKA AJANSLAR & X (TWITTER) GÜNDEMİ -->
+            {% if viral_multi_trends %}
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between border-b border-slate-800">
+                        <div class="flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-amber-500 flex items-center justify-center text-slate-950 text-xs font-black">
+                                <i class="fa-solid fa-bolt"></i>
+                            </span>
+                            <div>
+                                <h3 class="text-xs font-extrabold uppercase tracking-wide">Ajanslar, Google News & X Gündemi</h3>
+                                <p class="text-[10px] text-slate-400">TRT • NTV • CNN • AA • X (Twitter) Viral</p>
+                            </div>
+                        </div>
+                        <span class="bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">ÇOKLU KAYNAK</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 max-h-[340px] overflow-y-auto">
+                        {% for vt in viral_multi_trends %}
+                            <a href="{% url 'news:trend_go_or_generate' vt.id %}" class="p-3 hover:bg-slate-50 transition flex items-center justify-between gap-2.5 group block">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 mb-0.5">
+                                        <span class="{{ vt.source_info.badge_cls }} text-[9px] font-extrabold px-1.5 py-0.5 rounded flex items-center gap-1">
+                                            <i class="{{ vt.source_info.icon }}"></i> {{ vt.source_info.label }}
+                                        </span>
+                                        {% if vt.category %}
+                                            <span class="text-[10px] text-slate-400 font-semibold">{{ vt.category.name }}</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="text-xs font-extrabold text-slate-900 group-hover:text-rose-600 transition truncate">
+                                        {{ vt.keyword }}
+                                    </div>
+                                </div>
+                                <span class="text-[10px] font-bold shrink-0 {% if vt.article %}text-emerald-600{% else %}text-rose-600{% endif %}">
+                                    {% if vt.article %}Haberi Oku →{% else %}Üret & Oku →{% endif %}
+                                </span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Live Related Queries / SEO Keywords Cloud -->
+            <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm">
+                <div class="flex items-center gap-2 border-b border-slate-800 pb-3 mb-4">
+                    <i class="fa-solid fa-magnifying-glass-chart text-rose-500"></i>
+                    <h3 class="text-sm font-extrabold">Popüler Arama Sorguları (SEO)</h3>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    {% for trend in live_trends|slice:":15" %}
+                        <a href="{% url 'news:trend_go_or_generate' trend.id %}" class="text-xs bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white px-2.5 py-1.5 rounded-lg transition font-medium flex items-center gap-1.5">
+                            <span>#{{ trend.keyword }}</span>
+                            <span class="text-[10px] text-emerald-400 font-bold">{{ trend.search_volume_display }}</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- SIDEBAR 300x250 AD SLOT (AdSense / Banner) -->
+            {% if site_settings.ads_enabled %}
+                {% if site_settings.sidebar_ad_code %}
+                    <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex justify-center overflow-hidden">
+                        {{ site_settings.sidebar_ad_code|safe }}
+                    </div>
+                {% elif site_settings.show_demo_ads %}
+                    <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl border border-slate-800 p-5 text-center space-y-2.5 shadow-sm">
+                        <span class="inline-block bg-rose-600 text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">REKLAM ALANI • 300x250</span>
+                        <h4 class="text-sm font-black">Yan Menü Google AdSense & Sponsor Alanı</h4>
+                        <p class="text-xs text-slate-300 leading-relaxed">Bu alan yüksek tıklama oranına (CTR) sahip yan menü reklam yerleşimidir. Panelden yönetebilirsiniz.</p>
+                    </div>
+                {% endif %}
+            {% endif %}
+
+            <!-- 1. TABLO: TRENDYOL SÜPER LİG PUAN DURUMU (18 Takım - Tam Liste & Dikey Kaydırma) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-futbol"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wide">Trendyol Süper Lig Puan Durumu</h3>
+                            <p class="text-[10px] text-slate-400">18 Takım Canlı Sıralama (Aşağı Kaydırın)</p>
+                        </div>
+                    </div>
+                    <span class="bg-emerald-500/20 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full">18 TAKIM</span>
+                </div>
+                <div class="max-h-[390px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 z-10 bg-slate-100 shadow-sm">
+                            <tr class="text-slate-600 text-[10px] font-extrabold uppercase border-b border-slate-200">
+                                <th class="py-2.5 px-2">#</th>
+                                <th class="py-2.5 px-1.5">Takım</th>
+                                <th class="py-2.5 px-1 text-center" title="Oynanan">O</th>
+                                <th class="py-2.5 px-1 text-center" title="Galibiyet">G</th>
+                                <th class="py-2.5 px-1 text-center" title="Beraberlik">B</th>
+                                <th class="py-2.5 px-1 text-center" title="Mağlubiyet">M</th>
+                                <th class="py-2.5 px-1 text-center" title="Averaj">AV</th>
+                                <th class="py-2.5 px-2 text-right" title="Puan">P</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for row in super_lig_table %}
+                                <tr class="hover:bg-slate-50 transition {% if row.rank >= 16 %}bg-amber-50/40{% endif %}">
+                                    <td class="py-2 px-2">
+                                        <span class="w-5 h-5 rounded flex items-center justify-center text-[10px] font-black {% if row.rank <= 2 %}bg-emerald-600 text-white{% elif row.rank <= 4 %}bg-sky-600 text-white{% elif row.rank >= 16 %}bg-amber-500 text-white{% else %}bg-slate-100 text-slate-600{% endif %}">
+                                            {{ row.rank }}
+                                        </span>
+                                    </td>
+                                    <td class="py-2 px-1.5 font-bold text-slate-900 flex items-center gap-1.5">
+                                        {% if row.logo %}
+                                            <img src="{{ row.logo }}" alt="{{ row.team }}" class="w-4 h-4 object-contain shrink-0">
+                                        {% endif %}
+                                        <a href="{% url 'news:search' %}?q={{ row.team|urlencode }}" class="hover:text-rose-600 transition truncate max-w-[115px]">{{ row.team }}</a>
+                                    </td>
+                                    <td class="py-2 px-1 text-center text-slate-500">{{ row.played }}</td>
+                                    <td class="py-2 px-1 text-center text-slate-500">{{ row.win }}</td>
+                                    <td class="py-2 px-1 text-center text-slate-500">{{ row.draw }}</td>
+                                    <td class="py-2 px-1 text-center text-slate-500">{{ row.loss }}</td>
+                                    <td class="py-2 px-1 text-center text-slate-500">{{ row.gd }}</td>
+                                    <td class="py-2 px-2 text-right font-black text-slate-950">{{ row.points }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 2. TABLO: BIST 100 DEĞERLİ HİSSELER - BORSA İSTANBUL (25 Şirket & Dikey Kaydırma) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-rose-600 flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-building-columns"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wide">BIST 100 Değerli Hisseler</h3>
+                            <p class="text-[10px] text-slate-400">Borsa İstanbul 25 Dev Şirket (Kaydırın)</p>
+                        </div>
+                    </div>
+                    <span class="bg-rose-500/20 text-rose-400 text-[10px] font-bold px-2 py-0.5 rounded-full">{{ bist_stocks_table|length }} HİSSE</span>
+                </div>
+                <div class="max-h-[360px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 z-10 bg-slate-100 shadow-sm">
+                            <tr class="text-slate-600 text-[10px] font-extrabold uppercase border-b border-slate-200">
+                                <th class="py-2.5 px-3">Kod / Şirket</th>
+                                <th class="py-2.5 px-2 text-right">Son Fiyat</th>
+                                <th class="py-2.5 px-3 text-right">Değişim</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for s in bist_stocks_table %}
+                                <tr class="hover:bg-slate-50 transition">
+                                    <td class="py-2 px-3">
+                                        <span class="font-black text-slate-900 block">{{ s.code }}</span>
+                                        <span class="text-[10px] text-slate-400 truncate block">{{ s.name }}</span>
+                                    </td>
+                                    <td class="py-2 px-2 text-right font-extrabold text-slate-900">{{ s.price }}</td>
+                                    <td class="py-2 px-3 text-right">
+                                        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold {% if s.up %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">
+                                            {{ s.change }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3. TABLO: DÜNYA DEVLERİ & KÜRESEL DEĞERLİ HİSSELER (22 Küresel Şirket & Dikey Kaydırma) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-globe"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wide">Dünyanın En Değerli Hisseleri</h3>
+                            <p class="text-[10px] text-slate-400">22 Küresel Teknoloji & Finans Devi (Kaydırın)</p>
+                        </div>
+                    </div>
+                    <span class="bg-indigo-500/20 text-indigo-300 text-[10px] font-bold px-2 py-0.5 rounded-full">{{ global_stocks_table|length }} DEV</span>
+                </div>
+                <div class="max-h-[360px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 z-10 bg-slate-100 shadow-sm">
+                            <tr class="text-slate-600 text-[10px] font-extrabold uppercase border-b border-slate-200">
+                                <th class="py-2.5 px-3">Şirket</th>
+                                <th class="py-2.5 px-2 text-right">Fiyat ($)</th>
+                                <th class="py-2.5 px-3 text-right">Değişim</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for g in global_stocks_table %}
+                                <tr class="hover:bg-slate-50 transition">
+                                    <td class="py-2 px-3">
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-black text-slate-900">{{ g.code }}</span>
+                                            <span class="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-bold">{{ g.mcap }}</span>
+                                        </div>
+                                        <span class="text-[10px] text-slate-400 truncate block">{{ g.name }}</span>
+                                    </td>
+                                    <td class="py-2 px-2 text-right font-extrabold text-slate-900">{{ g.price }}</td>
+                                    <td class="py-2 px-3 text-right">
+                                        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold {% if g.up %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">
+                                            {{ g.change }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 4. TABLO: CANLI DÖVİZ, ALTIN, GÜMÜŞ & KRİPTO PİYASASI (22 Birim & Dikey Kaydırma) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-amber-500 flex items-center justify-center text-slate-950 text-xs">
+                            <i class="fa-solid fa-coins"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wide">Canlı Döviz, Altın & Kripto</h3>
+                            <p class="text-[10px] text-slate-400">22 Döviz, Altın, Emtia & Kripto (Kaydırın)</p>
+                        </div>
+                    </div>
+                    <span class="bg-amber-500/20 text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded-full">{{ fx_gold_table|length }} BİRİM</span>
+                </div>
+                {% if site_settings.affiliate_cta_enabled and site_settings.affiliate_cta_title %}
+                    <a
+                        href="{{ site_settings.affiliate_cta_url }}"
+                        target="_blank"
+                        rel="nofollow sponsored"
+                        class="block bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 px-3.5 py-2 text-xs font-black flex items-center justify-between transition"
+                    >
+                        <span class="truncate"><i class="fa-solid fa-gem mr-1"></i>{{ site_settings.affiliate_cta_title }}</span>
+                        <span class="bg-slate-950 text-amber-400 text-[10px] px-2 py-0.5 rounded font-extrabold shrink-0 ml-2">BAŞLA →</span>
+                    </a>
+                {% endif %}
+                <div class="max-h-[360px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 z-10 bg-slate-100 shadow-sm">
+                            <tr class="text-slate-600 text-[10px] font-extrabold uppercase border-b border-slate-200">
+                                <th class="py-2.5 px-3">Birim</th>
+                                <th class="py-2.5 px-2 text-right">Alış</th>
+                                <th class="py-2.5 px-2 text-right">Satış</th>
+                                <th class="py-2.5 px-2.5 text-right">Fark</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for item in fx_gold_table %}
+                                <tr class="hover:bg-slate-50 transition">
+                                    <td class="py-2 px-3">
+                                        <span class="font-bold text-slate-900 block">{{ item.name }}</span>
+                                        <span class="text-[10px] text-slate-400 font-semibold">{{ item.symbol }}</span>
+                                    </td>
+                                    <td class="py-2 px-2 text-right text-slate-500 font-medium">{{ item.buy }}</td>
+                                    <td class="py-2 px-2 text-right font-extrabold text-slate-900">{{ item.sell }}</td>
+                                    <td class="py-2 px-2.5 text-right">
+                                        <span class="text-[10px] font-extrabold {% if item.up %}text-emerald-600{% else %}text-rose-600{% endif %}">
+                                            {{ item.change }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 5. TABLO: TÜRKİYE İLLERİ CANLI HAVA DURUMU (30 Şehir & Dikey Kaydırma) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-sky-500 flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-cloud-sun"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wide">Türkiye Canlı Hava Durumu</h3>
+                            <p class="text-[10px] text-slate-400">30 Büyükşehir & İl Anlık Sıcaklık (Kaydırın)</p>
+                        </div>
+                    </div>
+                    <span class="bg-sky-500/20 text-sky-400 text-[10px] font-bold px-2 py-0.5 rounded-full">{{ turkish_weather_table|length }} İL</span>
+                </div>
+                <div class="max-h-[360px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 z-10 bg-slate-100 shadow-sm">
+                            <tr class="text-slate-600 text-[10px] font-extrabold uppercase border-b border-slate-200">
+                                <th class="py-2.5 px-3">Şehir</th>
+                                <th class="py-2.5 px-2">Durum</th>
+                                <th class="py-2.5 px-2 text-right">Rüzgar</th>
+                                <th class="py-2.5 px-3 text-right">Sıcaklık</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for w in turkish_weather_table %}
+                                <tr class="hover:bg-slate-50 transition">
+                                    <td class="py-2.5 px-3 font-extrabold text-slate-900">
+                                        <a href="{% url 'news:search' %}?q={{ w.city|urlencode }}" class="hover:text-rose-600 transition">{{ w.city }}</a>
+                                    </td>
+                                    <td class="py-2.5 px-2 text-slate-600 flex items-center gap-1.5">
+                                        <i class="fa-solid {{ w.icon }} {{ w.color }} text-sm"></i>
+                                        <span class="text-[11px] font-medium">{{ w.condition }}</span>
+                                    </td>
+                                    <td class="py-2.5 px-2 text-right text-[11px] text-slate-400">{{ w.wind }}</td>
+                                    <td class="py-2.5 px-3 text-right font-black text-slate-950 text-sm">{{ w.temp }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CATEGORY SECTIONS -->
+    {% if category_sections %}
+        <div class="space-y-10 pt-6">
+            {% for section in category_sections %}
+                <section class="space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center text-sm">
+                                <i class="fa-solid {{ section.category.icon }}"></i>
+                            </div>
+                            <h2 class="text-lg font-black text-slate-900 uppercase">{{ section.category.name }} HABERLERİ</h2>
+                        </div>
+                        <a href="{{ section.category.get_absolute_url }}" class="text-xs font-bold text-rose-600 hover:text-rose-700">
+                            Tümünü Gör <i class="fa-solid fa-angle-right ml-1"></i>
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {% for art in section.articles %}
+                            <article class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition group flex flex-col">
+                                <a href="{{ art.get_absolute_url }}" class="aspect-[16/10] bg-slate-100 overflow-hidden block relative">
+                                    <img
+                                        src="{{ art.featured_image_url }}"
+                                        alt="{{ art.image_alt }}"
+                                        onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=800&q=80';"
+                                        class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                                    >
+                                </a>
+                                <div class="p-3.5 flex-1 flex flex-col justify-between">
+                                    <div>
+                                        <span class="text-[10px] font-bold text-rose-600 uppercase">{{ art.focus_keyword }}</span>
+                                        <h3 class="text-xs font-extrabold text-slate-900 group-hover:text-rose-600 transition line-clamp-2 mt-1 leading-snug">
+                                            <a href="{{ art.get_absolute_url }}">{{ art.title }}</a>
+                                        </h3>
+                                    </div>
+                                    <div class="text-[10px] text-slate-400 mt-3 pt-2 border-t border-slate-100 flex justify-between">
+                                        <span>{{ art.published_at|timesince }} önce</span>
+                                        <span>{{ art.reading_time }} dk okuma</span>
+                                    </div>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+/* Custom Editorial & News Portal Styles */
+:root {
+    --brand-red: #e11d48;
+    --brand-dark: #0f172a;
+}
+
+body {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+}
+
+.font-persian {
+    font-family: 'Vazirmatn', 'Plus Jakarta Sans', Tahoma, sans-serif;
+}
+
+/* Smooth ticker animation */
+@keyframes marquee {
+    0% { transform: translateX(0%); }
+    100% { transform: translateX(-50%); }
+}
+
+.animate-ticker {
+    display: flex;
+    width: max-content;
+    animation: marquee 42s linear infinite;
+}
+
+.animate-ticker:hover {
+    animation-play-state: paused;
+}
+
+/* Rich Article Content Typography */
+.article-prose h2 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin-top: 2rem;
+    margin-bottom: 1rem;
+    padding-left: 0.875rem;
+    border-left: 4px solid #e11d48;
+    line-height: 1.35;
+}
+
+.article-prose h3 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.article-prose p {
+    font-size: 1.08rem;
+    line-height: 1.85;
+    color: #334155;
+    margin-bottom: 1.25rem;
+}
+
+.article-prose ul {
+    list-style-type: none;
+    padding-left: 0;
+    margin-bottom: 1.5rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.875rem;
+    padding: 1.25rem 1.5rem;
+}
+
+.article-prose ul li {
+    position: relative;
+    padding-left: 1.5rem;
+    margin-bottom: 0.65rem;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: #1e293b;
+}
+
+.article-prose ul li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: #e11d48;
+    font-weight: bold;
+}
+
+.article-prose blockquote {
+    margin: 1.75rem 0;
+    padding: 1.25rem 1.5rem;
+    background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+    border-left: 5px solid #e11d48;
+    border-radius: 0 0.875rem 0.875rem 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #881337;
+    line-height: 1.7;
+}
+
+.article-prose blockquote cite {
+    display: block;
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #be123c;
+    font-style: normal;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}

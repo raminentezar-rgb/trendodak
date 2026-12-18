@@ -1,0 +1,314 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="tr" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block seo_title %}{{ site_settings.site_name|default:"TRENDODAK" }} — {{ site_settings.site_tagline|default:"Google Trends Tabanlı Anlık Türkiye ve Dünya Gündemi" }}{% endblock %}</title>
+    <meta name="description" content="{% block seo_description %}{{ site_settings.site_tagline|default:'Türkiye ve dünya gündeminde Google Trends verilerine göre şu anda en çok aranan konular, son dakika haberleri ve detaylı analizler.' }}{% endblock %}">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#e11d48">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="TrendOdak">
+    <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}?v=4">
+    <link rel="shortcut icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}?v=4">
+    <link rel="manifest" href="{% url 'news:pwa_manifest' %}">
+    <link rel="canonical" href="{{ request.build_absolute_uri }}">
+    <link rel="alternate" type="application/rss+xml" title="TRENDODAK RSS" href="{% url 'news:rss_feed' %}">
+
+    <!-- Open Graph / Social -->
+    <meta property="og:locale" content="tr_TR">
+    <meta property="og:site_name" content="{{ site_settings.site_name|default:'TRENDODAK' }}">
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}{{ site_settings.site_name|default:'TRENDODAK' }} - Anlık Türkiye & Dünya Gündemi{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}{{ site_settings.site_tagline }}{% endblock %}">
+    <meta property="og:url" content="{{ request.build_absolute_uri }}">
+    {% block extra_meta %}{% endblock %}
+
+    <!-- Google Fonts: Plus Jakarta Sans + Vazirmatn -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                            900: '#881337',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% if site_settings.ads_enabled and site_settings.adsense_client_id %}
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ site_settings.adsense_client_id }}" crossorigin="anonymous"></script>
+    {% endif %}
+    {% block structured_data %}{% endblock %}
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased">
+
+    <!-- TOP LIVE GOOGLE TRENDS TICKER BAR -->
+    <div class="bg-slate-950 text-white border-b border-slate-800 text-xs">
+        <div class="max-w-7xl mx-auto px-4 flex items-center h-10 overflow-hidden">
+            <a href="{% url 'news:trends_live' %}" class="flex items-center gap-2 bg-rose-600 hover:bg-rose-500 transition text-white font-bold px-3 py-1 rounded-md shrink-0 mr-4 shadow-sm">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                </span>
+                <span>GOOGLE TRENDS TR</span>
+            </a>
+
+            <div class="overflow-hidden flex-1 relative">
+                <div class="animate-ticker items-center gap-6">
+                    {% for t in live_trends_ticker %}
+                        <a href="{% url 'news:trend_go_or_generate' t.id %}" class="inline-flex items-center gap-2 text-slate-200 hover:text-rose-400 transition whitespace-nowrap py-1">
+                            <span class="text-rose-500 font-extrabold">#{{ t.rank }}</span>
+                            <span class="font-semibold">{{ t.keyword }}</span>
+                            <span class="bg-slate-800 text-emerald-400 px-1.5 py-0.5 rounded text-[11px] font-bold">{{ t.search_volume_display }}</span>
+                            <span class="text-amber-400 text-[10px] font-bold"><i class="fa-solid fa-arrow-trend-up"></i> +%{{ t.growth_rate }}</span>
+                        </a>
+                    {% empty %}
+                        <span class="text-slate-400">Google Trends Türkiye anlık verileri yükleniyor...</span>
+                    {% endfor %}
+                    {% for t in live_trends_ticker %}
+                        <a href="{% url 'news:trend_go_or_generate' t.id %}" class="inline-flex items-center gap-2 text-slate-200 hover:text-rose-400 transition whitespace-nowrap py-1">
+                            <span class="text-rose-500 font-extrabold">#{{ t.rank }}</span>
+                            <span class="font-semibold">{{ t.keyword }}</span>
+                            <span class="bg-slate-800 text-emerald-400 px-1.5 py-0.5 rounded text-[11px] font-bold">{{ t.search_volume_display }}</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="hidden md:flex items-center gap-3 pl-4 shrink-0 border-l border-slate-800 ml-3">
+                <span class="text-slate-400"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>Türkiye (geo=TR)</span>
+                {% if request.user.is_staff %}
+                    <a href="{% url 'news:panel_dashboard' %}" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-2.5 py-1 rounded transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Yönetim Paneli</span>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN HEADER & BRANDING -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <!-- Brand Logo: Style #4 with News Globe as Letter 'O' in both Emblem (TO) and Wordmark (TrendOdak.) -->
+            <div class="flex items-center justify-between w-full md:w-auto">
+                <a href="{% url 'news:home' %}" class="flex items-center gap-3.5 group select-none">
+                    <!-- Dark Rounded Emblem with Bold White 'T' + Crimson News Globe 'O' -->
+                    <div class="w-12 h-12 rounded-2xl bg-slate-950 flex items-center justify-center shadow-md border-b-4 border-rose-600 group-hover:scale-105 transition duration-300 shrink-0 px-1.5">
+                        <svg viewBox="0 0 56 36" fill="none" class="w-10 h-7">
+                            <!-- Bold White 'T' -->
+                            <path d="M3 6H23V12H16.5V30H9.5V12H3V6Z" fill="#ffffff"/>
+                            <!-- Crimson News Globe as 'O' -->
+                            <g transform="translate(38, 18)">
+                                <circle cx="0" cy="0" r="11.5" stroke="#f43f5e" stroke-width="2.7"/>
+                                <ellipse cx="0" cy="0" rx="5.6" ry="11.5" stroke="#f43f5e" stroke-width="2"/>
+                                <line x1="-11.5" y1="0" x2="11.5" y2="0" stroke="#f43f5e" stroke-width="2"/>
+                                <path d="M-9.5 -5.8C-4.5 -4.2 4.5 -4.2 9.5 -5.8" stroke="#f43f5e" stroke-width="1.7" fill="none"/>
+                                <path d="M-9.5 5.8C-4.5 4.2 4.5 4.2 9.5 5.8" stroke="#f43f5e" stroke-width="1.7" fill="none"/>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <!-- Wordmark: Trend + News Globe 'O' + dak. -->
+                    <div>
+                        <div class="flex items-center text-2xl sm:text-[28px] font-black tracking-tight text-slate-950 leading-none">
+                            <span>Trend</span>
+                            <!-- News Globe 'O' inside TrendOdak -->
+                            <svg viewBox="0 0 28 28" fill="none" class="w-[22px] h-[22px] sm:w-[25px] sm:h-[25px] inline-block mx-[1px] -mb-[1px] text-rose-600 group-hover:rotate-12 transition duration-500 shrink-0" aria-label="O">
+                                <circle cx="14" cy="14" r="11.2" stroke="currentColor" stroke-width="3.1"/>
+                                <ellipse cx="14" cy="14" rx="5.5" ry="11.2" stroke="currentColor" stroke-width="2.2"/>
+                                <line x1="2.8" y1="14" x2="25.2" y2="14" stroke="currentColor" stroke-width="2.2"/>
+                                <path d="M4.8 8.3C9.5 9.8 18.5 9.8 23.2 8.3" stroke="currentColor" stroke-width="1.8" fill="none"/>
+                                <path d="M4.8 19.7C9.5 18.2 18.5 18.2 23.2 19.7" stroke="currentColor" stroke-width="1.8" fill="none"/>
+                            </svg>
+                            <span class="text-rose-600">dak</span>
+                            <span class="inline-block w-2 h-2 bg-rose-600 ml-0.5 self-end mb-1"></span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 font-semibold mt-1">
+                            Gündemin Nabzı, Anlık Haber
+                        </p>
+                    </div>
+                </a>
+
+                {% if request.user.is_staff %}
+                    <a href="{% url 'news:panel_dashboard' %}" class="md:hidden bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-lg">
+                        <i class="fa-solid fa-sliders mr-1"></i> Panel
+                    </a>
+                {% endif %}
+            </div>
+
+            <!-- Search Bar & Quick Actions -->
+            <div class="flex items-center gap-3 w-full md:w-auto">
+                <form action="{% url 'news:search' %}" method="get" class="relative flex-1 md:w-80">
+                    <input
+                        type="text"
+                        name="q"
+                        value="{{ request.GET.q|default:'' }}"
+                        placeholder="Trend veya haber ara (örn: ösym, işkur)..."
+                        class="w-full pl-10 pr-4 py-2 text-sm bg-slate-100 hover:bg-slate-200/70 focus:bg-white rounded-xl border border-transparent focus:border-rose-500 focus:outline-none transition"
+                    >
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-2.5 text-slate-400 text-sm"></i>
+                </form>
+
+                <a href="{% url 'news:trends_live' %}" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold transition border border-rose-200">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Canlı Trend Radarı</span>
+                </a>
+
+                {% if request.user.is_staff %}
+                    <a href="{% url 'news:panel_dashboard' %}" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold transition shadow-sm">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                        <span>Yönetim Paneli</span>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Category Navigation Bar -->
+        <nav class="bg-slate-50/80 border-t border-slate-200/80">
+            <div class="max-w-7xl mx-auto px-4 flex items-center gap-1 overflow-x-auto py-1.5 no-scrollbar text-xs font-bold">
+                <a href="{% url 'news:home' %}" class="px-3 py-1.5 rounded-lg whitespace-nowrap transition {% if request.resolver_match.url_name == 'home' %}bg-rose-600 text-white shadow-sm{% else %}text-slate-700 hover:bg-slate-200/70{% endif %}">
+                    <i class="fa-solid fa-house mr-1"></i> Ana Sayfa
+                </a>
+                <a href="{% url 'news:trends_live' %}" class="px-3 py-1.5 rounded-lg whitespace-nowrap transition {% if request.resolver_match.url_name == 'trends_live' %}bg-rose-600 text-white shadow-sm{% else %}text-rose-600 hover:bg-rose-50{% endif %}">
+                    <i class="fa-solid fa-fire mr-1"></i> Şu Anda Trend Olanlar (TR & Dünya)
+                </a>
+                <a href="{% url 'news:shorts_gallery' %}" class="px-3 py-1.5 rounded-lg whitespace-nowrap transition flex items-center gap-1 {% if request.resolver_match.url_name == 'shorts_gallery' %}bg-red-600 text-white shadow-sm{% else %}bg-red-50 text-red-700 hover:bg-red-100 border border-red-200{% endif %}">
+                    <i class="fa-brands fa-youtube text-sm"></i> Video Shorts
+                </a>
+                {% for cat in nav_categories %}
+                    <a href="{{ cat.get_absolute_url }}" class="px-3 py-1.5 rounded-lg whitespace-nowrap transition {% if category and category.id == cat.id %}bg-slate-900 text-white{% else %}text-slate-700 hover:bg-slate-200/70{% endif %}">
+                        <i class="fa-solid {{ cat.icon }} mr-1 opacity-75"></i> {{ cat.name }}
+                    </a>
+                {% endfor %}
+            </div>
+        </nav>
+
+        <!-- LIVE TURKISH FINANCIAL & GOLD MARKET BAR (Dolar, Euro, Gram Altın, BIST 100, Bitcoin) -->
+        {% if live_market_rates %}
+            <div class="bg-slate-900 text-white border-t border-slate-800 text-[11px]">
+                <div class="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
+                    <div class="flex items-center gap-1.5 text-amber-400 font-extrabold shrink-0">
+                        <i class="fa-solid fa-coins"></i>
+                        <span>CANLI PİYASA:</span>
+                    </div>
+                    <div class="flex items-center gap-5 shrink-0">
+                        {% for m in live_market_rates %}
+                            <a href="{% url 'news:search' %}?q={{ m.query|urlencode }}" class="flex items-center gap-1.5 hover:text-amber-300 transition whitespace-nowrap">
+                                <span class="text-slate-400 font-bold">{{ m.label }}</span>
+                                <span class="font-extrabold text-white">{{ m.value }}</span>
+                                <span class="text-emerald-400 font-bold text-[10px]">{{ m.change }}</span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </header>
+
+    <!-- Flash Messages -->
+    {% if messages %}
+        <div class="max-w-7xl mx-auto px-4 mt-4 w-full space-y-2">
+            {% for message in messages %}
+                <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold flex items-center justify-between shadow-sm">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+                        <span class="font-persian">{{ message }}</span>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-slate-950 text-slate-400 border-t border-slate-800 mt-16">
+        <div class="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div class="md:col-span-1 space-y-3">
+                <div class="flex items-center gap-3">
+                    <img src="{% static 'img/favicon.svg' %}?v=4" alt="TrendOdak Logo" class="w-10 h-10 rounded-xl shadow-md">
+                    <div>
+                        <div class="flex items-center text-xl font-black text-white tracking-tight leading-none">
+                            <span>Trend</span>
+                            <svg viewBox="0 0 28 28" fill="none" class="w-[18px] h-[18px] inline-block mx-[1px] text-rose-500 shrink-0" aria-label="O">
+                                <circle cx="14" cy="14" r="11.2" stroke="currentColor" stroke-width="3.1"/>
+                                <ellipse cx="14" cy="14" rx="5.5" ry="11.2" stroke="currentColor" stroke-width="2.2"/>
+                                <line x1="2.8" y1="14" x2="25.2" y2="14" stroke="currentColor" stroke-width="2.2"/>
+                                <path d="M4.8 8.3C9.5 9.8 18.5 9.8 23.2 8.3" stroke="currentColor" stroke-width="1.8" fill="none"/>
+                                <path d="M4.8 19.7C9.5 18.2 18.5 18.2 23.2 19.7" stroke="currentColor" stroke-width="1.8" fill="none"/>
+                            </svg>
+                            <span class="text-rose-500">dak.</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Gündemin Nabzı, Anlık Haber</span>
+                    </div>
+                </div>
+                <p class="text-xs leading-relaxed text-slate-400">
+                    Türkiye'nin Google Trends (<code class="text-rose-400">trends.google.com/trending?geo=TR</code>) verilerine entegre çalışan yeni nesil otonom haber ve gündem platformu.
+                </p>
+                <div class="pt-2 flex items-center gap-2 text-xs text-emerald-400 font-semibold">
+                    <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span>Otonom Trend Yakalayıcı Aktif</span>
+                </div>
+            </div>
+
+            <div>
+                <h3 class="text-white font-bold text-sm mb-3 uppercase tracking-wider">Kategoriler</h3>
+                <ul class="space-y-2 text-xs">
+                    {% for cat in nav_categories|slice:":6" %}
+                        <li><a href="{{ cat.get_absolute_url }}" class="hover:text-white transition"><i class="fa-solid fa-angle-right mr-1 text-rose-500"></i> {{ cat.name }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div>
+                <h3 class="text-white font-bold text-sm mb-3 uppercase tracking-wider">Kurumsal & Yasal (5651)</h3>
+                <ul class="space-y-2 text-xs">
+                    <li><a href="{% url 'news:kunye' %}" class="hover:text-white transition"><i class="fa-solid fa-id-card text-rose-500 mr-1.5"></i>Künye & Yasal Bildirim</a></li>
+                    <li><a href="{% url 'news:gizlilik' %}" class="hover:text-white transition"><i class="fa-solid fa-user-shield text-emerald-400 mr-1.5"></i>Gizlilik Politikası & KVKK</a></li>
+                    <li><a href="{% url 'news:iletisim' %}" class="hover:text-white transition"><i class="fa-solid fa-scale-balanced text-amber-400 mr-1.5"></i>İletişim & Uyar-Kaldır İlkeleri</a></li>
+                    <li><a href="{% url 'news:trends_live' %}" class="hover:text-white transition"><i class="fa-solid fa-fire text-rose-500 mr-1.5"></i>Şu Anda Trend Olanlar (Canlı)</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <h3 class="text-white font-bold text-sm mb-3 uppercase tracking-wider">Teknik SEO & Beslemeler</h3>
+                <ul class="space-y-2 text-xs">
+                    <li><a href="/sitemap.xml" target="_blank" class="hover:text-white transition"><i class="fa-solid fa-sitemap text-emerald-400 mr-1.5"></i>Standart XML Sitemap</a></li>
+                    <li><a href="{% url 'news:google_news_sitemap' %}" target="_blank" class="hover:text-white transition"><i class="fa-brands fa-google text-blue-400 mr-1.5"></i>Google News XML Sitemap</a></li>
+                    <li><a href="{% url 'news:rss_feed' %}" target="_blank" class="hover:text-white transition"><i class="fa-solid fa-rss text-orange-400 mr-1.5"></i>RSS 2.0 Haber Beslemesi</a></li>
+                    <li><a href="{% url 'news:robots_txt' %}" target="_blank" class="hover:text-white transition"><i class="fa-solid fa-robot text-purple-400 mr-1.5"></i>robots.txt</a></li>
+                    <li><a href="{% url 'news:ads_txt' %}" target="_blank" class="hover:text-white transition"><i class="fa-solid fa-rectangle-ad text-amber-400 mr-1.5"></i>ads.txt (AdSense Doğrulama)</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="border-t border-slate-900 py-4 text-center text-xs text-slate-500">
+            &copy; 2026 {{ site_settings.site_name|default:"TRENDODAK" }} — Google Trends Türkiye & Dünya Otomatik Haber Sistemi
+        </div>
+    </footer>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

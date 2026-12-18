@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block seo_title %}Gizlilik Politikası, Çerez (Cookie) ve KVKK Metni — {{ site_settings.site_name|default:"TRENDODAK" }}{% endblock %}
+{% block seo_description %}TRENDODAK gizlilik politikası, Google AdSense çerez (cookie) kullanımı ve 6698 sayılı KVKK aydınlatma metni.{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-10 space-y-8">
+
+    <div class="bg-slate-950 text-white rounded-3xl p-7 sm:p-10 shadow-lg border border-slate-800 space-y-2">
+        <span class="bg-emerald-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">KVKK & GOOGLE ADSENSE UYUMLU</span>
+        <h1 class="text-2xl sm:text-4xl font-black pt-1">Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
+        <p class="text-xs sm:text-sm text-slate-300">
+            6698 Sayılı Kişisel Verilerin Korunması Kanunu (KVKK) ve Google AdSense Yayıncı Politikaları kapsamında gizlilik ve çerez ilkelerimiz.
+        </p>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6 text-sm text-slate-700 leading-relaxed">
+
+        <section class="space-y-2">
+            <h2 class="text-lg font-black text-slate-900 border-l-4 border-rose-600 pl-3">1. Genel Gizlilik Taahhüdü</h2>
+            <p>
+                <strong>{{ site_settings.site_name|default:"TRENDODAK" }}</strong> ({{ site_settings.site_domain|default:"https://trendodak.com" }}) olarak ziyaretçilerimizin gizliliğine ve kişisel verilerinin güvenliğine en üst düzeyde önem veriyoruz. Sitemizi ziyaret ettiğinizde toplanan standart günlük (log) verileri ve çerez (cookie) politikalarımız aşağıda şeffaf biçimde açıklanmıştır.
+            </p>
+        </section>
+
+        <section class="space-y-2">
+            <h2 class="text-lg font-black text-slate-900 border-l-4 border-rose-600 pl-3">2. Google AdSense ve DoubleClick DART Çerezleri (Cookies)</h2>
+            <p>
+                Sitemizde üçüncü taraf reklam sağlayıcısı olarak <strong>Google AdSense</strong> ve yetkili reklam ağları (Admatic, Taboola, MGID vb.) kullanılmaktadır:
+            </p>
+            <ul class="list-disc pl-6 space-y-1.5 text-slate-600">
+                <li>Üçüncü taraf satıcı olarak <strong>Google</strong>, sitemizde reklam yayınlamak için çerezlerden (cookies) yararlanır.</li>
+                <li>Google'ın <strong>DART çerezini</strong> kullanması, kullanıcılarımızın sitemize ve internetteki diğer sitelere yaptıkları ziyaretlere dayalı olarak ilgi alanlarına uygun reklamlar sunulmasını sağlar.</li>
+                <li>Kullanıcılar, <a href="https://policies.google.com/technologies/ads" target="_blank" rel="nofollow noopener" class="text-rose-600 font-bold underline">Google Reklam ve İçerik Ağı Gizlilik Politikası</a> sayfasını ziyaret ederek DART çerezinin kullanılmasını istedikleri zaman devre dışı bırakabilirler.</li>
+            </ul>
+        </section>
+
+        <section class="space-y-2">
+            <h2 class="text-lg font-black text-slate-900 border-l-4 border-rose-600 pl-3">3. Günlük Dosyaları (Log Files) ve Analitik Veriler</h2>
+            <p>
+                Tüm standart haber portallarında olduğu gibi {{ site_settings.site_name|default:"TRENDODAK" }} da istatistiksel amaçlarla günlük dosyaları tutar. Bu dosyalar; IP adresi, tarayıcı türü, internet servis sağlayıcısı (İSS), tarih/saat damgası, yönlendiren/çıkış sayfaları ve tıklama sayısı gibi kimlik tespitine yol açmayan anonim bilgileri içerir.
+            </p>
+        </section>
+
+        <section class="space-y-2">
+            <h2 class="text-lg font-black text-slate-900 border-l-4 border-rose-600 pl-3">4. 6698 Sayılı KVKK Kapsamında Haklarınız</h2>
+            <p>
+                6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 11. maddesi uyarınca ziyaretçilerimiz; kendileriyle ilgili kişisel veri işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, amacına uygun kullanılıp kullanılmadığını öğrenme ve verilerin silinmesini talep etme hakkına sahiptir. Taleplerinizi <a href="{% url 'news:iletisim' %}" class="text-rose-600 font-bold underline">İletişim</a> sayfamız üzerinden bize iletebilirsiniz.
+            </p>
+        </section>
+
+    </div>
+
+</div>
+{% endblock %}
