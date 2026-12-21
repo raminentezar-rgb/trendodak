@@ -511,6 +511,8 @@ def generate_karaoke_ass_subtitles(
     for scene, (win_start, win_end) in zip(scenes, scene_windows):
         span = max(0.3, float(win_end) - float(win_start))
         raw_text = (scene.get("narration") or scene.get("display_text") or "").strip()
+        # Attach stray space-before-punctuation (e.g. "sürükleniyor , Ergin" -> "sürükleniyor, Ergin")
+        raw_text = re.sub(r"\s+([,.;:!?])", r"\1", raw_text)
         words = [_escape_ass_word(w) for w in re.split(r"\s+", raw_text) if _escape_ass_word(w)]
         if not words:
             continue

@@ -244,6 +244,45 @@ def _split_sentences_chunk(text: str, max_chars: int = 135) -> list[str]:
     return chunks
 
 
+def _build_topic_comment_cta(article) -> tuple[str, str]:
+    """
+    Generates a high-engagement, topic-specific Turkish debate question for the final Short scene.
+    Specific binary/opinion questions trigger 3-5x more comments than generic CTAs — a key Shorts viral signal!
+    """
+    low = f"{article.title or ''} {article.focus_keyword or ''}".replace("İ", "i").replace("I", "ı").lower()
+    cat_slug = article.category.slug if article.category else "gundem"
+
+    if any(k in low for k in ("emekli", "asgari ücret", "zam", "maaş", "memur", "kira")):
+        return (
+            "Sizce bu zam oranı yeterli mi? Yorumlarda yazın, son dakika için abone olun!",
+            "Sizce bu zam oranı yeterli mi? Yorumlarda yazın, son dakika için abone olun.",
+        )
+    if any(k in low for k in ("altın", "dolar", "euro", "borsa", "faiz", "enflasyon", "ekonomi")):
+        return (
+            "Sizce piyasalar yükselişe devam eder mi? Tahmininizi yorumlara yazın!",
+            "Sizce yükseliş devam eder mi? Tahmininizi yorumlara yazın, abone olmayı unutmayın.",
+        )
+    if cat_slug == "spor" or any(k in low for k in ("galatasaray", "fenerbahçe", "beşiktaş", "trabzonspor", "derbi", "arda güler", "süper lig")):
+        return (
+            "Sizce kim haklı, skor ne olur? Yorumlarda yazın, spor gündemi için abone olun!",
+            "Siz bu konuda kimin haklı olduğunu düşünüyorsunuz? Yorumlara yazın, abone olun.",
+        )
+    if any(k in low for k in ("f-35", "s-400", "bayraktar", "kaan", "trump", "israil", "nato", "rusya", "putin", "yunanistan")):
+        return (
+            "Sizce Türkiye'nin hamlesi doğru mu? Yorumlarda yazın, abone olmayı unutmayın!",
+            "Sizce Türkiye bu gelişmede nasıl adım atmalı? Yorumlarda yazın, abone olun.",
+        )
+    if any(k in low for k in ("deprem", "kar", "fırtına", "sel", "okullar tatil", "meteoroloji")):
+        return (
+            "Sizin şehrinizde son durum nasıl? Yorumlarda bildirin, anlık uyarı için abone olun!",
+            "Sizin şehrinizde son durum nasıl? Yorumlarda yazın, anlık uyarılar için abone olun.",
+        )
+    return (
+        "Siz bu karara katılıyor musunuz? Yorumlarda yazın, son dakika için abone olun!",
+        "Siz bu gelişmeye katılıyor musunuz? Yorumlarda yazın, son dakika için abone olun.",
+    )
+
+
 def build_youtube_short_script(article) -> list[dict]:
     """
     Builds a high-retention, fast-paced 4-scene 100% PURE TURKISH broadcast TV news script
@@ -352,12 +391,13 @@ def build_youtube_short_script(article) -> list[dict]:
         base_chars += len(d_txt)
         added_details += 1
 
-    # Final Scene: Ultra-tight Broadcast CTA (~4.5s -> boosts comment engagement + seamless loop!)
+    # Final Scene: Topic-specific comment-trigger question (~4.2s -> boosts comments + loops cleanly!)
+    cta_display, cta_narr = _build_topic_comment_cta(article)
     scenes.append(
         {
-            "tag": "TRENDODAK.COM",
-            "display_text": "Siz ne düşünüyorsunuz? Yorumlarda yazın, son dakika için abone olun!",
-            "narration": "Siz ne düşünüyorsunuz? Yorumlarda yazın, son dakika haberleri için abone olun.",
+            "tag": "SİZ NE DÜŞÜNÜYORSUNUZ?",
+            "display_text": cta_display,
+            "narration": cta_narr,
             "motion": "zoom_in",
         }
     )
@@ -1026,15 +1066,35 @@ def format_youtube_short_metadata(article, full_url: str) -> dict:
         ]
     )
 
+    # Cross-link latest 16:9 Özel Analiz video inside Short description to funnel Shorts viewers to long-form!
+    long_video_promo = ""
+    try:
+        from news.models import DailyDigestVideo
+        latest_long = (
+            DailyDigestVideo.objects.filter(youtube_uploaded=True)
+            .exclude(youtube_watch_url="")
+            .order_by("-digest_date")
+            .first()
+        )
+        if latest_long and latest_long.youtube_watch_url:
+            long_video_promo = (
+                f"\n📺 GÜNÜN ÖZEL ANALİZ VİDEOSU (TAM BÖLÜM):\n"
+                f"👉 {latest_long.title[:78]} — {latest_long.youtube_watch_url}\n"
+            )
+    except Exception:
+        pass
+
     safe_summary = strip_non_latin_fragments(ensure_turkish_text(article.summary))
     description = (
         f"🚨 SON DAKİKA | {base_title}\n\n"
         f"{trend_info}"
         f"{safe_summary}\n\n"
         f"{key_points_txt}"
+        f"💬 Siz bu gelişme hakkında ne düşünüyorsunuz? Yorumlarda görüşünüzü yazın!\n"
+        f"{long_video_promo}"
         f"🔗 Haberin tamamını okuyun: {full_url}\n"
         f"🌐 Anlık Türkiye ve Dünya Gündemi: https://trendodak.com\n\n"
-        f"📺 Yeni son dakika kısa videoları için kanalımıza abone olmayı unutmayın!\n\n"
+        f"🔔 Yeni son dakika kısa videoları için kanalımıza abone olmayı unutmayın!\n\n"
         f"{hashtags_str}"
     )
 
@@ -1142,10 +1202,10 @@ def _generate_youtube_short_video_locked(
     photos = _collect_article_photos(article, target_count=len(scenes))
     primary_photo = photos[0]
 
-    # Instant 0.18s hook breath so viewers hear the Turkish anchor immediately on second 0 (huge Shorts retention boost!)
-    intro_lead_sec = 0.18
+    # Instant 0.08s hook start so viewers hear the Turkish anchor on Frame 2 (maximizes 0-2s Shorts swipe retention!)
+    intro_lead_sec = 0.08
     xfade_dur = 0.35
-    outro_tail_sec = 0.55
+    outro_tail_sec = 0.45
 
     with tempfile.TemporaryDirectory(prefix="trendodak_short_v2_") as tmpdir:
         tmp_path = Path(tmpdir)

@@ -60,7 +60,7 @@ VIRAL_POWER_TRIGGERS = {
 LIVESTREAM_CLICKBAIT_RE = re.compile(
     r"(canlı\s+izle|şifresiz\s+(izle|yayın|canlı)|be[iı]n\s*sports|selçuk\s*sports|"
     r"kesintisiz\s+izle|full\s*hd\s*(izle|canlı)|canlı\s+yayın\s+izle|s\s*sport\s*izle|"
-    r"exxen\s+izle|maçı\s+nereden\s+izlenir|hangi\s+kanalda\s*,?\s*saat\s+kaçta|şifresiz\s+maç)",
+    r"exxen\s+izle|maçı\s+nereden\s+izlenir|maçı\s+hangi|hangi\s+kanalda|şifresiz\s+maç)",
     re.IGNORECASE,
 )
 
@@ -72,6 +72,12 @@ def is_livestream_clickbait(text: str) -> bool:
     low = text.replace("İ", "i").replace("I", "ı").lower()
     return bool(LIVESTREAM_CLICKBAIT_RE.search(low))
 
+
+# YouTube Shorts Feed Trust & Safety suppression triggers (gambling/drugs/graphic violence -> 1-20 views!)
+SHORTS_SENSITIVE_SUPPRESSION_TRIGGERS = (
+    "yasa dışı bahis", "kumar", "bahis operasyonu", "uyuşturucu", "zehir tacir",
+    "intihar", "katliam", "vahşet", "tecavüz", "cinsel", "ceset", "kanlı", "iç savaş",
+)
 
 # Proven Low-CTR / Routine Filler Triggers (avg < 330 views, 0% >= 1K on @trendodaktr)
 LOW_CTR_PENALTY_TRIGGERS = (
@@ -187,10 +193,13 @@ def calculate_viral_shorts_score(
         category_pts -= 12
     elif cat_slug in ("teknoloji-oyun", "saglik-yasam") and super_hits == 0:
         category_pts -= 5
+    # Heavy penalty for YouTube Shorts gambling/drugs/graphic-violence suppression words (1-17 views trap!)
+    if any(sens in title_kw_low for sens in SHORTS_SENSITIVE_SUPPRESSION_TRIGGERS):
+        category_pts -= 30
     # Penalize vague cryptic short headlines without clear entity/topic (e.g. "Savunma pozisyonu yeter...")
     if len(title) < 42 and super_hits == 0:
         category_pts -= 8
-    category_pts = max(-10, min(18, category_pts))
+    category_pts = max(-35, min(18, category_pts))
 
     # 4) Real Visual Quality & Multi-Source Credibility (0..15; strong penalty if only generic stock photo!)
     media_pts = 0
