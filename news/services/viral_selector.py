@@ -34,13 +34,13 @@ PROVEN_SUPER_VIRAL_TRIGGERS = {
     "f-35", "s-400", "kaan", "bayraktar", "savunma", "trump", "israil", "gazze",
     "hamas", "rusya", "putin", "zengezur", "azerbaycan", "aliyev", "atina",
     "tel aviv", "yunanistan", "nato", "füze", "savaş", "ben-gvir",
-    # 2) Turkish Football & Arda Güler (853 avg, 47% >= 1K)
+    # 2) Legitimate Turkish Football & Arda Güler News (NO fake live-stream clickbait!)
     "galatasaray", "fenerbahçe", "beşiktaş", "trabzonspor", "arda güler", "osimhen",
-    "mertens", "derbi", "süper lig", "şampiyonlar ligi", "uefa", "canlı izle",
-    "maç kadrosu", "real madrid", "transfer", "milli takım",
-    # 3) Pocketbook Economy — Pensions & Salaries (3,774 max!)
+    "mertens", "derbi", "süper lig", "şampiyonlar ligi", "uefa",
+    "real madrid", "transfer", "milli takım",
+    # 3) Pocketbook Economy — Pensions & Salaries (#1, #2, #3 ALL-TIME videos: 3.7K, 3.5K, 2.4K!)
     "emekli maaşı", "emekli", "asgari ücret", "maaş zammı", "memur maaşı", "zam",
-    "altın", "gram altın", "dolar", "enflasyon", "kira", "faiz", "tüik", "vergi", "toki",
+    "kabine", "altın", "gram altın", "dolar", "enflasyon", "kira", "faiz", "tüik", "vergi", "toki",
     # 4) Earthquakes, Extreme Weather & Urgent Breaking Incidents (728 avg, max 1,862)
     "deprem", "kandilli", "afad", "kar tatili", "okullar tatil", "akom", "meteoroloji",
     "sağanak", "fırtına", "sel", "dereye düş", "bina çöktü",
@@ -54,18 +54,38 @@ VIRAL_POWER_TRIGGERS = {
     "istifa", "genel af", "yargı paketi", "kpss", "ösym", "işkur", "kura",
 }
 
+# STRICT BLOCK: Fake Live-Stream / Pirate Broadcast Clickbait!
+# Protects @trendodaktr from YouTube 'Misleading Metadata' strikes & beIN Sports copyright complaints,
+# AND stops fake stream titles from stealing daily 16:9 Özel Analiz slots from Emekli Maaşı / F-35!
+LIVESTREAM_CLICKBAIT_RE = re.compile(
+    r"(canlı\s+izle|şifresiz\s+(izle|yayın|canlı)|be[iı]n\s*sports|selçuk\s*sports|"
+    r"kesintisiz\s+izle|full\s*hd\s*(izle|canlı)|canlı\s+yayın\s+izle|s\s*sport\s*izle|"
+    r"exxen\s+izle|maçı\s+nereden\s+izlenir|hangi\s+kanalda\s*,?\s*saat\s+kaçta|şifresiz\s+maç)",
+    re.IGNORECASE,
+)
+
+
+def is_livestream_clickbait(text: str) -> bool:
+    """Returns True if headline/keyword is fake live-match streaming bait (beIN Sports / Şifresiz / Canlı İzle)."""
+    if not text:
+        return False
+    low = text.replace("İ", "i").replace("I", "ı").lower()
+    return bool(LIVESTREAM_CLICKBAIT_RE.search(low))
+
+
 # Proven Low-CTR / Routine Filler Triggers (avg < 330 views, 0% >= 1K on @trendodaktr)
 LOW_CTR_PENALTY_TRIGGERS = (
     "harita bilgi bankası", "ziyaret etti", "ziyarette bulundu", "toplantı yaptı",
     "bir araya geldi", "kongre", "sempozyum", "fuar", "yolcu sayısı", "ödül töreni",
     "yapay zeka", "gta 6", "cyberangriff", "oyun", "iphone", "samsung", "konferans",
     "protokol imzalandı", "açılışını yaptı", "robotu", "boston dynamics",
+    "siber saldırı", "siber güvenlik", "ingiltere'de haftada", "hayvanat bahçesi",
 )
 
 # Dead Turkish viewing hours proven by @trendodaktr live analytics:
-#   14:00-15:59 TR -> 339 avg views (vs 1,029 at 18:00-20:00 TR!)
-#   22:00-23:59 TR -> 369 avg views
-DEAD_HOURS_TR = {14, 15, 22, 23}
+#   13:00-15:59 TR -> avoids pushing fresh Shorts into the 14:00-16:00 afternoon lull (339 avg views!)
+#   22:00-23:59 TR -> late night drop-off (369 avg views vs 1,029 at 18:00-20:00 TR!)
+DEAD_HOURS_TR = {13, 14, 15, 22, 23}
 
 TRUSTED_TR_AGENCIES = ("trt", "ntv", "cnn", "anadolu", "aa", "habertürk", "haberturk", "sabah", "hürriyet", "milliyet", "sözcü")
 
@@ -96,6 +116,8 @@ def calculate_viral_shorts_score(
     title = (article.title or "").strip()
     if not title or has_non_latin_script(title) or not is_strictly_turkish(title):
         return 0, {"reason": "Türkçe olmayan içerik engellendi", "total": 0}
+    if is_livestream_clickbait(f"{title} {article.focus_keyword or ''}"):
+        return 0, {"reason": "Canlı İzle / Şifresiz yayın clickbait engellendi", "total": 0}
 
     topic = article.trending_topic
     vol = int(getattr(topic, "search_volume", 0) or 0)
@@ -162,10 +184,13 @@ def calculate_viral_shorts_score(
 
     category_pts = cat_base + min(6, super_hits * 3) + min(2, std_hits)
     if low_ctr_hit and super_hits == 0:
-        category_pts -= 10
+        category_pts -= 12
     elif cat_slug in ("teknoloji-oyun", "saglik-yasam") and super_hits == 0:
-        category_pts -= 4
-    category_pts = max(-6, min(18, category_pts))
+        category_pts -= 5
+    # Penalize vague cryptic short headlines without clear entity/topic (e.g. "Savunma pozisyonu yeter...")
+    if len(title) < 42 and super_hits == 0:
+        category_pts -= 8
+    category_pts = max(-10, min(18, category_pts))
 
     # 4) Real Visual Quality & Multi-Source Credibility (0..15; strong penalty if only generic stock photo!)
     media_pts = 0
@@ -418,7 +443,7 @@ def get_youtube_shorts_queue_status(limit_candidates: int = 5) -> dict:
     elif uploaded_today >= daily_limit:
         reason = f"Günlük limit doldu ({uploaded_today}/{daily_limit})"
     elif in_dead_hour:
-        reason = "Ölü saat molası (14-16 / 22-24 TR atlanıyor — zirve saat bekleniyor)"
+        reason = "Ölü saat molası (13-16 / 22-24 TR atlanıyor — zirve saat bekleniyor)"
     elif not in_active_hours:
         reason = f"Aktif saatler dışında ({start_h:02d}:00–{end_h:02d}:00 TR)"
     elif cooldown_active:

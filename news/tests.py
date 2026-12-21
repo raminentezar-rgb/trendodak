@@ -392,6 +392,41 @@ class TrendHaberTests(TestCase):
         sc_tech, _ = calculate_viral_shorts_score(routine_tech_art)
         self.assertGreater(sc_def, sc_tech + 20)
 
+        # Fake livestream/beIN Sports clickbait MUST be blocked completely (score=0) for Shorts & 16:9 Deep Dive
+        from news.services.viral_selector import is_livestream_clickbait
+        spam_match_art = NewsArticle.objects.create(
+            category=self.categories["spor"],
+            title="Beşiktaş Rizespor Maçı Canlı Yayın beIN SPORTS 1 Full HD Şifresiz İzle",
+            summary="Maç canlı yayın izleme ekranı.",
+            content_html="<p>Canlı izle.</p>",
+            featured_image_url="https://cdn.trthaber.com/images/bjk.jpg",
+            focus_keyword="beşiktaş canlı izle",
+            is_breaking=True,
+            is_published=True,
+        )
+        self.assertTrue(is_livestream_clickbait(spam_match_art.title))
+        self.assertFalse(is_livestream_clickbait("Galatasaray'da yıldız golcü transferinde son dakika"))
+        sc_spam, _ = calculate_viral_shorts_score(spam_match_art)
+        self.assertEqual(sc_spam, 0)
+
+        # Verify word-by-word Turkish Karaoke ASS subtitle generator
+        import tempfile
+        from pathlib import Path
+        from news.services.turkish_speech import generate_karaoke_ass_subtitles
+        with tempfile.TemporaryDirectory() as td:
+            ass_file = Path(td) / "test_karaoke.ass"
+            generate_karaoke_ass_subtitles(
+                scenes=[{"narration": "Son dakika! Emekli maaşı zammında kritik gelişme açıklandı."}],
+                scene_windows=[(0.18, 5.20)],
+                out_ass_path=str(ass_file),
+            )
+            ass_txt = ass_file.read_text(encoding="utf-8-sig")
+            self.assertIn("Style: Karaoke,Arial,66", ass_txt)
+            self.assertIn("Emekli", ass_txt)
+            self.assertIn("açıklandı.", ass_txt)
+            self.assertIn(r"\c&H0024BFFB&", ass_txt)
+            self.assertGreaterEqual(ass_txt.count("Dialogue: 0,"), 6)
+
         # Trailing outlet parentheses & Obama/newspaper stock URLs must be caught cleanly
         from news.services.trends_scraper import FALLBACK_IMAGES_BY_CATEGORY
         from news.services.youtube_shorts import _is_generic_stock_url, _split_sentences_chunk

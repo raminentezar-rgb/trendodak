@@ -34,10 +34,47 @@ from news.services.turkish_guard import (
 from news.services.turkish_speech import (
     clean_editorial_turkish_headline,
     compute_pause_synced_durations,
+    generate_karaoke_ass_subtitles,
     normalize_turkish_for_speech,
     synthesize_elevenlabs_turkish_tts,
     synthesize_gemini_native_turkish_tts,
 )
+
+# Category-adaptive studio broadcast visual palettes (adds rich visual identity per niche & eliminates static sameness!)
+SHORT_CATEGORY_THEMES = {
+    "ekonomi-finans": {
+        "primary": (16, 185, 129),      # Emerald Green
+        "border": (52, 211, 153),
+        "wave_colors": "#34d399|#fbbf24",
+        "progress_hex": "0x10b981",
+        "karaoke_bgr": "24BFFB",        # Broadcast Gold
+    },
+    "spor": {
+        "primary": (37, 99, 235),       # Electric Royal Blue
+        "border": (96, 165, 250),
+        "wave_colors": "#60a5fa|#fbbf24",
+        "progress_hex": "0x3b82f6",
+        "karaoke_bgr": "24BFFB",
+    },
+    "gundem": {
+        "primary": (234, 88, 12),       # Urgent Signal Orange-Red
+        "border": (251, 146, 60),
+        "wave_colors": "#fb923c|#fbbf24",
+        "progress_hex": "0xf97316",
+        "karaoke_bgr": "24BFFB",
+    },
+    "default": {
+        "primary": (225, 29, 72),       # Signature TrendOdak Crimson
+        "border": (244, 63, 94),
+        "wave_colors": "#fb7185|#fbbf24",
+        "progress_hex": "0xe11d48",
+        "karaoke_bgr": "24BFFB",
+    },
+}
+
+
+def get_short_category_theme(cat_slug: str) -> dict:
+    return SHORT_CATEGORY_THEMES.get(cat_slug or "", SHORT_CATEGORY_THEMES["default"])
 
 
 def _find_ffmpeg_binaries() -> tuple[str, str]:
@@ -295,11 +332,15 @@ def build_youtube_short_script(article) -> list[dict]:
                 if len(extra_details) >= 2:
                     break
 
-    # Include 1 crisp factual detail if we already have Scene 2, or 2 if Scene 2 wasn't distinct -> ALWAYS 4 total scenes!
-    need_details = 1 if len(scenes) >= 2 else 2
+    # Dynamically target 420-495 spoken chars (~28-32s golden sweet spot!):
+    # Add a 2nd factual detail scene if script so far is still short (< 390 chars including CTA)
+    base_chars = sum(len(sc["narration"]) for sc in scenes) + 80
     detail_tags = [("ÖNE ÇIKAN BİLGİ", "zoom_out"), ("KRİTİK AYRINTI", "pan_left")]
-    for idx_d, d_txt in enumerate(extra_details[:need_details]):
-        t_lbl, mot = detail_tags[idx_d]
+    added_details = 0
+    for d_txt in extra_details[:2]:
+        if added_details == 1 and base_chars >= 400:
+            break
+        t_lbl, mot = detail_tags[added_details]
         scenes.append(
             {
                 "tag": t_lbl,
@@ -308,6 +349,8 @@ def build_youtube_short_script(article) -> list[dict]:
                 "motion": mot,
             }
         )
+        base_chars += len(d_txt)
+        added_details += 1
 
     # Final Scene: Ultra-tight Broadcast CTA (~4.5s -> boosts comment engagement + seamless loop!)
     scenes.append(
@@ -677,7 +720,12 @@ def _render_transparent_studio_hud(
     canvas = Image.alpha_composite(canvas, grad)
     draw = ImageDraw.Draw(canvas)
 
-    # Fonts
+    # Fonts & Category-Adaptive Broadcast Studio Theme
+    cat_slug = article.category.slug if article.category else "default"
+    theme = get_short_category_theme(cat_slug)
+    pr_r, pr_g, pr_b = theme["primary"]
+    bd_r, bd_g, bd_b = theme["border"]
+
     f_badge = _load_turkish_font(26, bold=True)
     f_small = _load_turkish_font(22, bold=True)
     f_brand = _load_turkish_font(28, bold=True)
@@ -690,7 +738,7 @@ def _render_transparent_studio_hud(
     y_top = 112
     brk_txt = "SON DAKİKA" if article.is_breaking else "GÜNDEM ÖZEL"
     brk_w = int(draw.textlength(brk_txt, font=f_badge)) + 68
-    draw.rounded_rectangle([x_cur, y_top, x_cur + brk_w, y_top + 56], radius=14, fill=(225, 29, 72, 250))
+    draw.rounded_rectangle([x_cur, y_top, x_cur + brk_w, y_top + 56], radius=14, fill=(pr_r, pr_g, pr_b, 250))
     # (Live blinking dot will also pulse dynamically over x_cur+18..34 via FFmpeg!)
     draw.ellipse([x_cur + 18, y_top + 20, x_cur + 34, y_top + 36], fill=(255, 255, 255, 110))
     draw.text((x_cur + 46, y_top + 12), brk_txt, font=f_badge, fill=(255, 255, 255, 255))
@@ -714,33 +762,35 @@ def _render_transparent_studio_hud(
         [px1, y_top, W - 54, y_top + 56],
         radius=14,
         fill=(9, 13, 22, 242),
-        outline=(225, 29, 72, 215),
+        outline=(pr_r, pr_g, pr_b, 220),
         width=2,
     )
-    draw.ellipse([px1 + 18, y_top + 13, px1 + 48, y_top + 43], outline=(244, 63, 94, 255), width=3)
-    draw.line([(px1 + 18, y_top + 28), (px1 + 48, y_top + 28)], fill=(244, 63, 94, 255), width=2)
+    draw.ellipse([px1 + 18, y_top + 13, px1 + 48, y_top + 43], outline=(bd_r, bd_g, bd_b, 255), width=3)
+    draw.line([(px1 + 18, y_top + 28), (px1 + 48, y_top + 28)], fill=(bd_r, bd_g, bd_b, 255), width=2)
     draw.text((px1 + 60, y_top + 11), "TRENDODAK", font=f_brand, fill=(255, 255, 255, 255))
 
-    # Live Trend Volume Bar (never display demoted rank '#999'!)
-    safe_kw = strip_non_latin_fragments(ensure_turkish_text(article.focus_keyword)).upper() or "GÜNDEM"
+    # Live Trend Volume Bar (never display demoted rank '#999' or truncated trailing '('!)
+    safe_kw = strip_non_latin_fragments(ensure_turkish_text(article.focus_keyword)).replace("i", "İ").replace("ı", "I").upper() or "GÜNDEM"
+    if len(safe_kw) > 24:
+        safe_kw = safe_kw[:24].rsplit(" ", 1)[0]
     if article.trending_topic:
         t = article.trending_topic
         rank_label = f"TREND #{t.rank}" if (0 < (t.rank or 0) < 50) else "GÜNDEM ÖZEL"
         trend_line = f"{rank_label}  •  #{safe_kw}  •  {t.search_volume_display} ARAMA (+%{t.growth_rate})"
     else:
         trend_line = f"GÜNDEM ODAĞI  •  #{safe_kw}"
-    draw.rounded_rectangle([54, 188, W - 54, 236], radius=12, fill=(16, 185, 129, 48), outline=(16, 185, 129, 175), width=2)
-    draw.text((76, 198), trend_line[:68], font=f_small, fill=(110, 231, 183, 255))
+    draw.rounded_rectangle([54, 188, W - 54, 236], radius=12, fill=(pr_r, pr_g, pr_b, 44), outline=(bd_r, bd_g, bd_b, 175), width=2)
+    draw.text((76, 198), trend_line[:66], font=f_small, fill=(226, 232, 240, 255))
 
     # 3. GLOWING STUDIO FRAME BORDER AROUND CENTER TRANSPARENT WINDOW (box_x..box_x+box_w)
     draw.rounded_rectangle(
         [box_x - 6, box_y - 6, box_x + box_w + 6, box_y + box_h + 6],
         radius=32,
-        fill=(225, 29, 72, 225),
+        fill=(pr_r, pr_g, pr_b, 228),
     )
 
     # 4. PERSISTENT BOLD NEWS HEADLINE (y=852..1020) — 100% clean editorial Turkish
-    draw.rounded_rectangle([54, 854, 68, 1020], radius=5, fill=(225, 29, 72, 255))
+    draw.rounded_rectangle([54, 854, 68, 1020], radius=5, fill=(pr_r, pr_g, pr_b, 255))
     safe_headline = clean_editorial_turkish_headline(strip_non_latin_fragments(ensure_turkish_text(article.title)))
     h_lines = textwrap.wrap(safe_headline, width=36)[:3]
     y_h = 852
@@ -748,19 +798,20 @@ def _render_transparent_studio_hud(
         draw.text((88, y_h), hl, font=f_headline, fill=(255, 255, 255, 255))
         y_h += 54
 
-    # 5. ACTIVE SYNCHRONIZED SUBTITLE CARD (y=1062..1512)
+    # 5. ACTIVE LIVE KARAOKE SUBTITLE STAGE (y=1062..1512)
+    # Leaves y=1160..1495 open for live animated word-by-word ASS karaoke captions rendered by FFmpeg!
     card_x1, card_y1, card_x2, card_y2 = 54, 1062, W - 54, 1512
     draw.rounded_rectangle(
         [card_x1, card_y1, card_x2, card_y2],
         radius=28,
-        fill=(15, 23, 42, 240),
-        outline=(244, 63, 94, 185),
+        fill=(11, 17, 32, 242),
+        outline=(bd_r, bd_g, bd_b, 195),
         width=3,
     )
 
     tag_txt = scene.get("tag", "SON DAKİKA").upper()
     tag_w = int(draw.textlength(tag_txt, font=f_badge)) + 48
-    draw.rounded_rectangle([card_x1 + 34, card_y1 + 28, card_x1 + 34 + tag_w, card_y1 + 76], radius=12, fill=(225, 29, 72, 255))
+    draw.rounded_rectangle([card_x1 + 34, card_y1 + 28, card_x1 + 34 + tag_w, card_y1 + 76], radius=12, fill=(pr_r, pr_g, pr_b, 255))
     draw.text((card_x1 + 58, card_y1 + 38), tag_txt, font=f_badge, fill=(255, 255, 255, 255))
 
     # Scene Step Progress Dots
@@ -774,20 +825,15 @@ def _render_transparent_studio_hud(
         r = dot_r + 3 if i == scene_idx else dot_r
         draw.ellipse([cx - r, dot_y - r, cx + r, dot_y + r], fill=fill_col)
 
-    cap_text = scene.get("display_text", "")
-    cap_lines = textwrap.wrap(cap_text, width=38)[:5]
-    y_c = card_y1 + 108
-    text_color = (254, 240, 138, 255) if scene_idx == total_scenes - 1 else (248, 250, 252, 255)
-    for cl in cap_lines:
-        draw.text((card_x1 + 36, y_c), cl, font=f_caption, fill=text_color)
-        y_c += 56
+    # Subtle live caption indicator line separating badge row from karaoke center stage
+    draw.line([(card_x1 + 34, card_y1 + 94), (card_x2 - 34, card_y1 + 94)], fill=(255, 255, 255, 28), width=2)
 
     # 6. LIVE AUDIO VISUALIZER DOCK (y=1534..1588 — FFmpeg composites dancing sound waves right here!)
     draw.rounded_rectangle(
         [54, 1534, W - 54, 1592],
         radius=16,
         fill=(9, 13, 22, 225),
-        outline=(225, 29, 72, 110),
+        outline=(pr_r, pr_g, pr_b, 120),
         width=2,
     )
 
@@ -799,7 +845,7 @@ def _render_transparent_studio_hud(
         outline=(255, 255, 255, 50),
         width=2,
     )
-    draw.rounded_rectangle([78, 1635, 140, 1691], radius=14, fill=(225, 29, 72, 255))
+    draw.rounded_rectangle([78, 1635, 140, 1691], radius=14, fill=(pr_r, pr_g, pr_b, 255))
     draw.polygon([(102, 1649), (102, 1677), (126, 1663)], fill=(255, 255, 255, 255))
 
     now_str = timezone.localtime(article.published_at).strftime("%d.%m.%Y • %H:%M")
@@ -830,12 +876,19 @@ def _render_transparent_studio_hud(
 
     hud_rgba.save(out_hud_png, format="PNG")
 
-    # Save crisp 9:16 Poster JPG for Scene 0 so <video poster="..."> matches exact 9:16 aspect ratio!
+    # Save crisp 9:16 Poster JPG for Scene 0 (include preview text inside card so static web thumbnails look complete!)
     if out_poster_jpg and poster_fg_photo is not None:
         poster_base = Image.new("RGBA", (W, H), (9, 13, 22, 255))
         fg_fit = _center_crop_resize(poster_fg_photo, box_w, box_h).convert("RGBA")
         poster_base.paste(fg_fit, (box_x, box_y))
         poster_comp = Image.alpha_composite(poster_base, hud_rgba)
+        pdraw = ImageDraw.Draw(poster_comp)
+        cap_text = scene.get("display_text", "")
+        cap_lines = textwrap.wrap(cap_text, width=36)[:4]
+        y_c = card_y1 + 126
+        for cl in cap_lines:
+            pdraw.text((card_x1 + 38, y_c), cl, font=f_caption, fill=(254, 240, 138, 255))
+            y_c += 58
         poster_comp.convert("RGB").save(out_poster_jpg, format="JPEG", quality=88, optimize=True)
 
 
@@ -1272,17 +1325,36 @@ def _generate_youtube_short_video_locked(
             fc_parts.append(f"[{vox_idx}:a]asplit=2[vox_wave][vox_main]")
             fc_parts.append("[vox_main]volume=1.15[aout]")
 
-        # Live Audio Waveform Bar dancing in sync with voice inside y=1534..1592 dock (Bright Crimson & Gold!)
-        fc_parts.append(
-            "[vox_wave]showwaves=s=924x44:mode=cline:rate=30:colors=#fb7185|#fbbf24:scale=sqrt,format=rgba[wave]"
+        # Generate dynamic word-by-word Turkish Karaoke Captions (.ass) synchronized to exact speaking windows!
+        theme = get_short_category_theme(cat_slug)
+        scene_windows = []
+        win_cursor = intro_lead_sec
+        for r_dur in raw_seg_durs:
+            scene_windows.append((win_cursor, win_cursor + r_dur))
+            win_cursor += r_dur
+        captions_ass_path = tmp_path / "captions.ass"
+        generate_karaoke_ass_subtitles(
+            scenes=scenes,
+            scene_windows=scene_windows,
+            out_ass_path=str(captions_ass_path),
+            play_res_x=1080,
+            play_res_y=1920,
+            center_y=1328,
+            highlight_bgr=theme["karaoke_bgr"],
         )
 
-        # Composite Live Waveform + Blinking White Live Dot + Smooth Animated Crimson Progress Bar
+        # Live Audio Waveform Bar dancing in sync with voice inside y=1534..1592 dock (Category-Themed!)
+        fc_parts.append(
+            f"[vox_wave]showwaves=s=924x44:mode=cline:rate=30:colors={theme['wave_colors']}:scale=sqrt,format=rgba[wave]"
+        )
+
+        # Composite Live Waveform + Word-by-Word Karaoke Captions + Blinking Live Dot + Category Progress Bar
         fc_parts.append(
             f"[vx][wave]overlay=78:1541:shortest=1,"
+            f"ass=captions.ass,"
             f"drawbox=x=72:y=132:w=16:h=16:color=0xffffff@0.98:t=fill:enable='lt(mod(t,1.0),0.55)',"
             f"drawbox=x=54:y=1736:w=972:h=10:color=0xffffff@0.22:t=fill,"
-            f"drawbox=x=54:y=1736:w='min(972,972*t/{total_visual_dur:.3f})':h=10:color=0xe11d48@0.98:t=fill,"
+            f"drawbox=x=54:y=1736:w='min(972,972*t/{total_visual_dur:.3f})':h=10:color={theme['progress_hex']}@0.98:t=fill,"
             f"format=yuv420p[vout]"
         )
 
@@ -1316,7 +1388,7 @@ def _generate_youtube_short_video_locked(
             str(staged_mp4_path),
         ]
 
-        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
+        res = subprocess.run(cmd, cwd=str(tmp_path), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
         if res.returncode != 0:
             err_tail = res.stderr.decode("utf-8", errors="ignore")[-400:]
             raise RuntimeError(f"FFmpeg Short render failed: {err_tail}")

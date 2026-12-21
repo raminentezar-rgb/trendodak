@@ -438,3 +438,146 @@ def synthesize_elevenlabs_turkish_tts(
     except Exception:
         pass
     return False
+
+
+_TURKISH_VOWELS_RE = re.compile(r"[aeıioöuüAEIİOÖUÜ]")
+
+
+def _format_ass_ts(sec: float) -> str:
+    """Formats seconds into ASS timestamp `H:MM:SS.cc`."""
+    s = max(0.0, float(sec))
+    h = int(s // 3600)
+    m = int((s % 3600) // 60)
+    rem = s % 60
+    return f"{h}:{m:02d}:{rem:05.2f}"
+
+
+def _escape_ass_word(word: str) -> str:
+    return (word or "").replace("\\", "").replace("{", "(").replace("}", ")").strip()
+
+
+def _turkish_word_speech_weight(word: str) -> float:
+    """Estimates relative spoken duration of a Turkish word using phonetic syllable count + punctuation breath."""
+    w = (word or "").strip()
+    if not w:
+        return 0.5
+    syllables = len(_TURKISH_VOWELS_RE.findall(w))
+    digits = sum(1 for ch in w if ch.isdigit())
+    weight = max(1.0, float(syllables) + digits * 1.15)
+    if w.endswith((".", "!", "?")):
+        weight += 2.0
+    elif w.endswith((",", ";", ":")):
+        weight += 1.0
+    return weight
+
+
+def generate_karaoke_ass_subtitles(
+    scenes: list[dict],
+    scene_windows: list[tuple[float, float]],
+    out_ass_path: str,
+    play_res_x: int = 1080,
+    play_res_y: int = 1920,
+    center_y: int = 1325,
+    highlight_bgr: str = "24BFFB",
+) -> str:
+    """
+    Generates a broadcast-grade ASS subtitle file with dynamic word-by-word karaoke highlighting
+    (Hormozi / TV Breaking Shorts style) synchronized to the anchor's exact Turkish narration windows:
+      - Groups spoken words into punchy 3-4 word chunks (1-2 centered lines, huge 58px bold mobile typography)
+      - Highlights each active spoken word in glowing Broadcast Gold (`highlight_bgr`) with subtle pop (`108%` scale)
+      - Uses UTF-8 with BOM (`utf-8-sig`) so Windows/Linux FFmpeg `libass` renders all Turkish letters cleanly!
+    """
+    header = (
+        "[Script Info]\n"
+        "Title: TrendOdak Karaoke Captions\n"
+        "ScriptType: v4.00+\n"
+        "WrapStyle: 2\n"
+        "ScaledBorderAndShadow: yes\n"
+        f"PlayResX: {play_res_x}\n"
+        f"PlayResY: {play_res_y}\n\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: Karaoke,Arial,66,&H00FFFFFF,&H00{highlight_bgr},&H000A0F1C,&H96000000,"
+        "-1,0,0,0,100,100,0.5,0,1,5.0,3.0,5,86,86,20,162\n\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    )
+
+    dialogues: list[str] = []
+    pos_x = play_res_x // 2
+
+    for scene, (win_start, win_end) in zip(scenes, scene_windows):
+        span = max(0.3, float(win_end) - float(win_start))
+        raw_text = (scene.get("narration") or scene.get("display_text") or "").strip()
+        words = [_escape_ass_word(w) for w in re.split(r"\s+", raw_text) if _escape_ass_word(w)]
+        if not words:
+            continue
+
+        # Compute per-word start/end timestamps weighted by Turkish syllable count & punctuation pauses
+        weights = [_turkish_word_speech_weight(w) for w in words]
+        total_w = sum(weights) or 1.0
+        word_spans: list[tuple[str, float, float]] = []
+        cursor = float(win_start)
+        for idx_w, (w, wt) in enumerate(zip(words, weights)):
+            w_dur = (wt / total_w) * span
+            w_end = float(win_end) if idx_w == len(words) - 1 else min(float(win_end), cursor + w_dur)
+            word_spans.append((w, cursor, max(cursor + 0.05, w_end)))
+            cursor = w_end
+
+        # Group words into punchy 3-4 word display chunks (flush at sentence punctuation or ~28 chars)
+        chunks: list[list[tuple[str, float, float]]] = []
+        cur_chunk: list[tuple[str, float, float]] = []
+        cur_len = 0
+        for item in word_spans:
+            w_txt = item[0]
+            would_exceed = cur_chunk and (len(cur_chunk) >= 4 or (cur_len + len(w_txt) + 1 > 29 and len(cur_chunk) >= 2))
+            if would_exceed:
+                chunks.append(cur_chunk)
+                cur_chunk = []
+                cur_len = 0
+            cur_chunk.append(item)
+            cur_len += len(w_txt) + 1
+            if w_txt.endswith((".", "!", "?")) and len(cur_chunk) >= 2:
+                chunks.append(cur_chunk)
+                cur_chunk = []
+                cur_len = 0
+        if cur_chunk:
+            # Merge single orphan trailing word into previous chunk if compact
+            if chunks and len(cur_chunk) == 1 and len(chunks[-1]) <= 3:
+                chunks[-1].extend(cur_chunk)
+            else:
+                chunks.append(cur_chunk)
+
+        # Emit one crisp zero-flicker ASS Dialogue line per active word in each chunk!
+        for ch in chunks:
+            ch_words = [x[0] for x in ch]
+            total_ch_chars = sum(len(cw) for cw in ch_words) + max(0, len(ch_words) - 1)
+            # Split into 2 balanced lines if chunk > 17 chars and >= 3 words
+            break_after = -1
+            if total_ch_chars > 17 and len(ch_words) >= 3:
+                break_after = (len(ch_words) // 2) - 1
+
+            for active_i, (_, t_s, t_e) in enumerate(ch):
+                rendered_tokens = []
+                for j, cw in enumerate(ch_words):
+                    if j == active_i:
+                        tok = f"{{\\c&H00{highlight_bgr}&\\fscx108\\fscy108}}{cw}{{\\r}}"
+                    else:
+                        tok = cw
+                    rendered_tokens.append(tok)
+                    if j == break_after:
+                        rendered_tokens.append("\\N")
+                    elif j < len(ch_words) - 1:
+                        rendered_tokens.append(" ")
+                line_body = "".join(rendered_tokens)
+                dialogues.append(
+                    f"Dialogue: 0,{_format_ass_ts(t_s)},{_format_ass_ts(t_e)},Karaoke,,0,0,0,,"
+                    f"{{\\an5\\pos({pos_x},{center_y})}}{line_body}\n"
+                )
+
+    with open(str(out_ass_path), "w", encoding="utf-8-sig") as f:
+        f.write(header)
+        f.writelines(dialogues)
+    return str(out_ass_path)

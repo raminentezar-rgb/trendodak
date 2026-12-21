@@ -176,19 +176,21 @@ def resolve_category_for_trend(
     categories_by_slug: dict,
     geo_code: str = "TR",
 ) -> Category:
-    kw_lower = (keyword + " " + " ".join(related_queries[:8])).lower()
+    kw_lower = (keyword + " " + " ".join(related_queries[:8])).replace("İ", "i").replace("I", "ı").lower()
 
     if any(w in kw_lower for w in ["ösym", "kpss", "işkur", "meb", "sınav", "atama", "personel alımı", "üniversite", "burs", "okul"]):
         return categories_by_slug.get("egitim-kariyer")
-    if any(w in kw_lower for w in ["maç", "spor", "galatasaray", "fenerbahçe", "beşiktaş", "trabzonspor", "lig", "gol", "transfer", "vs", "nba", "ufc", "champions league", "bundesliga", "premier league"]):
+    if any(w in kw_lower for w in ["israil", "netanyahu", "gazze", "hamas", "trump", "putin", "rusya", "ukrayna", "nato", "f-35", "s-400", "iran", "yunanistan", "azerbaycan", "zengezur", "ab parlamentosu"]):
+        return categories_by_slug.get("dunya-avrupa") or categories_by_slug.get("gundem")
+    if re.search(r"\b(maç|maçı|spor|galatasaray|fenerbahçe|beşiktaş|trabzonspor|süper lig|lig|gol|transfer|nba|ufc|champions league|bundesliga|premier league|laliga|arda güler|osimhen)\b", kw_lower):
         return categories_by_slug.get("spor")
     if any(w in kw_lower for w in ["bölüm izle", "fragman", "dizi", "film", "oyuncu", "şarkıcı", "konser", "netflix", "trailer", "episode"]):
         return categories_by_slug.get("magazin-dizi")
     if any(w in kw_lower for w in ["playstation", "ps5", "ps 5", "xbox", "gta", "oyun", "iphone", "samsung", "yapay zeka", "chatgpt", "apple", "openai", "nvidia", "tesla", "google"]):
         return categories_by_slug.get("teknoloji-oyun")
-    if any(w in kw_lower for w in ["altın", "dolar", "borsa", "prim borcu", "gss", "emekli", "maaş", "a101", "bim", "aktüel", "taşınmaz", "vergi", "kredi", "bitcoin", "crypto", "stock"]):
+    if any(w in kw_lower for w in ["altın", "dolar", "borsa", "prim borcu", "gss", "emekli", "maaş", "asgari ücret", "a101", "bim", "aktüel", "taşınmaz", "vergi", "kredi", "bitcoin", "crypto", "stock"]):
         return categories_by_slug.get("ekonomi-finans")
-    if any(w in kw_lower for w in ["bakan", "tbmm", "meclis", "cumhurbaşkanı", "genel af", "yargı paketi", "parti", "belediye", "vali"]):
+    if any(w in kw_lower for w in ["bakan", "tbmm", "meclis", "cumhurbaşkanı", "erdoğan", "genel af", "yargı paketi", "parti", "belediye", "vali"]):
         return categories_by_slug.get("siyaset-hukuk")
 
     for cid in cat_ids:

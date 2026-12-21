@@ -30,7 +30,11 @@ from news.services.turkish_speech import (
     compute_pause_synced_durations,
     normalize_turkish_for_speech,
 )
-from news.services.viral_selector import _extract_topic_tokens, calculate_viral_shorts_score
+from news.services.viral_selector import (
+    _extract_topic_tokens,
+    calculate_viral_shorts_score,
+    is_livestream_clickbait,
+)
 from news.services.youtube_shorts import (
     _clean_for_speech,
     _collect_article_photos,
@@ -179,12 +183,24 @@ def select_top_stories_for_daily_digest(count: int = 5) -> list[NewsArticle]:
             .order_by("-published_at")[:80]
         )
 
+    # Proven high-search deep-dive themes for 16:9 Özel Analiz (prioritizes Emekli Maaşı, F-35/S-400, Süper Lig analysis!)
+    deep_dive_gold_keywords = (
+        "emekli maaşı", "asgari ücret", "kabine", "maaş zammı", "f-35", "s-400",
+        "bayraktar", "kaan", "trump", "erdoğan", "deprem", "altın", "dolar",
+        "galatasaray", "fenerbahçe", "beşiktaş", "trabzonspor", "arda güler",
+    )
     scored = []
     for art in pool:
-        if has_non_latin_script(art.title or "") or not is_strictly_turkish(art.title or ""):
+        title_s = art.title or ""
+        if has_non_latin_script(title_s) or not is_strictly_turkish(title_s):
+            continue
+        if is_livestream_clickbait(f"{title_s} {art.focus_keyword or ''}"):
             continue
         sc, _ = calculate_viral_shorts_score(art)
         if sc > 0:
+            low_t = title_s.replace("İ", "i").replace("I", "ı").lower()
+            if any(k in low_t for k in deep_dive_gold_keywords):
+                sc = min(108, sc + 8)
             scored.append((sc, art))
 
     scored.sort(key=lambda x: (x[0], x[1].published_at), reverse=True)
