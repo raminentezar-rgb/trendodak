@@ -409,6 +409,20 @@ class TrendHaberTests(TestCase):
         sc_spam, _ = calculate_viral_shorts_score(spam_match_art)
         self.assertEqual(sc_spam, 0)
 
+        # Israel/Netanyahu domestic politics without Turkey/F-35 strategic angle must be heavily deprioritized
+        netanyahu_art = NewsArticle.objects.create(
+            category=self.categories["dunya-avrupa"],
+            title="Blair ve Netanyahu'nun, İsrail yanlısı Ellison ailesini CBS ve CNN'i satın almaya teşvik ettiği iddia edildi",
+            summary="İsrail ve ABD medya gelişmesi.",
+            content_html="<p>Detaylar burada.</p>",
+            featured_image_url="https://cdn.trthaber.com/images/news.jpg",
+            focus_keyword="netanyahu israil",
+            is_breaking=False,
+            is_published=True,
+        )
+        sc_net, _ = calculate_viral_shorts_score(netanyahu_art)
+        self.assertGreater(sc_def, sc_net + 25)
+
         # Verify word-by-word Turkish Karaoke ASS subtitle generator
         import tempfile
         from pathlib import Path

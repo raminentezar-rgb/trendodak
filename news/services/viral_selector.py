@@ -28,17 +28,17 @@ CATEGORY_VIRAL_WEIGHTS = {
     "teknoloji-oyun": 4,    # Proven lowest CTR on @trendodaktr (249 avg, 0% >=1K)
 }
 
-# Proven Tier-1 Super-Viral Turkish Shorts Triggers (derived from @trendodaktr's top 1K–3.7K winners!)
+# Proven Tier-1 Super-Viral Turkish Shorts Triggers (derived from @trendodaktr's top 1K–4.3K winners!)
 PROVEN_SUPER_VIRAL_TRIGGERS = {
-    # 1) Defense & Geopolitics (950 avg, 50% >= 1K)
-    "f-35", "s-400", "kaan", "bayraktar", "savunma", "trump", "israil", "gazze",
-    "hamas", "rusya", "putin", "zengezur", "azerbaycan", "aliyev", "atina",
-    "tel aviv", "yunanistan", "nato", "füze", "savaş", "ben-gvir",
+    # 1) Turkish Defense & Strategic Geopolitics (F-35 / S-400 / Bayraktar / Zengezur -> 1K-1.8K!)
+    "f-35", "s-400", "kaan", "bayraktar", "savunma", "trump",
+    "rusya", "putin", "zengezur", "azerbaycan", "aliyev", "atina",
+    "yunanistan", "nato", "füze", "savaş",
     # 2) Legitimate Turkish Football & Arda Güler News (NO fake live-stream clickbait!)
     "galatasaray", "fenerbahçe", "beşiktaş", "trabzonspor", "arda güler", "osimhen",
     "mertens", "derbi", "süper lig", "şampiyonlar ligi", "uefa",
     "real madrid", "transfer", "milli takım",
-    # 3) Pocketbook Economy — Pensions & Salaries (#1, #2, #3 ALL-TIME videos: 3.7K, 3.5K, 2.4K!)
+    # 3) Pocketbook Economy — Pensions & Salaries (#1, #2, #3 ALL-TIME videos: 4.3K, 3.7K, 2.4K!)
     "emekli maaşı", "emekli", "asgari ücret", "maaş zammı", "memur maaşı", "zam",
     "kabine", "altın", "gram altın", "dolar", "enflasyon", "kira", "faiz", "tüik", "vergi", "toki",
     # 4) Earthquakes, Extreme Weather & Urgent Breaking Incidents (728 avg, max 1,862)
@@ -77,6 +77,15 @@ def is_livestream_clickbait(text: str) -> bool:
 SHORTS_SENSITIVE_SUPPRESSION_TRIGGERS = (
     "yasa dışı bahis", "kumar", "bahis operasyonu", "uyuşturucu", "zehir tacir",
     "intihar", "katliam", "vahşet", "tecavüz", "cinsel", "ceset", "kanlı", "iç savaş",
+)
+
+# Israel / Netanyahu domestic politics & non-Turkey Middle East stories (proven 1-14 views on @trendodaktr
+# due to YouTube Shorts political sensitivity + low TR audience interest unless directly tied to Turkey/F-35/S-400!)
+ISRAEL_SUPPRESSION_TRIGGERS = (
+    "netanyahu", "israil", "gazze", "hamas", "tel aviv", "ben-gvir", "batı şeria", "ellison",
+)
+TURKEY_DEFENSE_EXEMPTION_TRIGGERS = (
+    "f-35", "s-400", "bayraktar", "kaan", "türkiye", "ankara", "erdoğan",
 )
 
 # Proven Low-CTR / Routine Filler Triggers (avg < 330 views, 0% >= 1K on @trendodaktr)
@@ -196,10 +205,15 @@ def calculate_viral_shorts_score(
     # Heavy penalty for YouTube Shorts gambling/drugs/graphic-violence suppression words (1-17 views trap!)
     if any(sens in title_kw_low for sens in SHORTS_SENSITIVE_SUPPRESSION_TRIGGERS):
         category_pts -= 30
+    # Heavy penalty for Israel/Netanyahu domestic politics stories unless directly about Turkey/F-35/S-400!
+    has_israel_topic = any(iw in title_kw_low for iw in ISRAEL_SUPPRESSION_TRIGGERS)
+    has_tr_defense_angle = any(tw in title_kw_low for tw in TURKEY_DEFENSE_EXEMPTION_TRIGGERS)
+    if has_israel_topic and ("netanyahu" in title_kw_low or not has_tr_defense_angle):
+        category_pts -= 32
     # Penalize vague cryptic short headlines without clear entity/topic (e.g. "Savunma pozisyonu yeter...")
     if len(title) < 42 and super_hits == 0:
         category_pts -= 8
-    category_pts = max(-35, min(18, category_pts))
+    category_pts = max(-38, min(18, category_pts))
 
     # 4) Real Visual Quality & Multi-Source Credibility (0..15; strong penalty if only generic stock photo!)
     media_pts = 0
