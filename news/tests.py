@@ -423,6 +423,28 @@ class TrendHaberTests(TestCase):
         sc_net, _ = calculate_viral_shorts_score(netanyahu_art)
         self.assertGreater(sc_def, sc_net + 25)
 
+        # Hollow Turkish SEO question-spam wrappers & Turkish-inflected same-day duplicate topics must be caught!
+        from news.services.viral_selector import _extract_topic_tokens, is_seo_question_spam
+        self.assertTrue(is_seo_question_spam("DEPREM SON DAKİKA 23 ARALIK! Bugün deprem mi oldu, nerede, kaç şiddetinde?"))
+        self.assertTrue(is_seo_question_spam("Asgari ücrete yüzde kaç zam geldi? Asgariye yüzde kaç zam geldi?"))
+        self.assertFalse(is_seo_question_spam("6 Şubat depremlerinden kaçtılar, çöken binanın enkazında kaldılar"))
+
+        asgari_art_2 = NewsArticle.objects.create(
+            category=self.categories["ekonomi-finans"],
+            title="Asgari ücrete yapılacak yeni zam oranları açıklandı",
+            summary="2027 asgari ücret açıklaması.",
+            content_html="<p>Detaylar.</p>",
+            featured_image_url="https://cdn.trthaber.com/images/asgari.jpg",
+            focus_keyword="asgari ücret",
+            is_breaking=True,
+            is_published=True,
+        )
+        prev_asgari_tokens = _extract_topic_tokens("TÜRK-İŞ ve HAK-İŞ'ten asgari ücret açıklaması")
+        sc_fresh, _ = calculate_viral_shorts_score(asgari_art_2)
+        sc_dup_day, bd_dup_day = calculate_viral_shorts_score(asgari_art_2, recent_uploaded_token_sets=[prev_asgari_tokens])
+        self.assertLessEqual(bd_dup_day["diversity_adj"], -32)
+        self.assertLess(sc_dup_day, sc_fresh - 25)
+
         # Verify word-by-word Turkish Karaoke ASS subtitle generator
         import tempfile
         from pathlib import Path

@@ -73,6 +73,40 @@ def is_livestream_clickbait(text: str) -> bool:
     return bool(LIVESTREAM_CLICKBAIT_RE.search(low))
 
 
+# STRICT BLOCK: Empty Turkish SEO Question-Spam Wrapper Pages (NOT real breaking news -> 3-85 views!)
+# Examples caught:
+#   - "DEPREM SON DAKİKA 23 ARALIK! Bugün deprem mi oldu, nerede, kaç şiddetinde? ... AFAD"
+#   - "Asgari ücrete yüzde kaç zam geldi? Asgariye yüzde kaç zam geldi?"
+SEO_QUESTION_SPAM_RE = re.compile(
+    r"(bugün\s+deprem\s+mi\s+oldu|az\s+önce\s+deprem\s+mi\s+oldu|nerede\s*,?\s*kaç\s+şiddetinde|"
+    r"son\s+depremler\s+listesi|haberleri\s+araştırılıyor|merakla\s+araştırılıyor|"
+    r"ne\s+zaman\s*,?\s*saat\s+kaçta\s*,?\s*nerede)",
+    re.IGNORECASE,
+)
+
+
+def is_seo_question_spam(title: str, summary: str = "") -> bool:
+    """
+    Detects hollow Turkish SEO clickbait/listicle pages (repeated keyword-stuffed questions or
+    daily boilerplate 'Bugün deprem mi oldu, nerede, kaç şiddetinde?' wrappers with no real event).
+    """
+    t_low = (title or "").replace("İ", "i").replace("I", "ı").lower().strip()
+    s_low = (summary or "").replace("İ", "i").replace("I", "ı").lower().strip()
+    if SEO_QUESTION_SPAM_RE.search(t_low) or SEO_QUESTION_SPAM_RE.search(s_low[:220]):
+        return True
+    # Catch repeated/duplicate SEO question stuffing in the same title (e.g. "Asgari ücrete yüzde kaç zam geldi? Asgariye yüzde kaç zam geldi?")
+    if t_low.count("?") >= 2:
+        parts = [p.strip() for p in t_low.split("?") if len(p.strip()) >= 10]
+        if len(parts) >= 2:
+            w1 = set(re.findall(r"[a-zğüşöçı]{3,}", parts[0]))
+            w2 = set(re.findall(r"[a-zğüşöçı]{3,}", parts[1]))
+            if w1 and w2:
+                shared = len(w1 & w2)
+                if shared >= 2 and (shared / max(1, min(len(w1), len(w2)))) >= 0.45:
+                    return True
+    return False
+
+
 # YouTube Shorts Feed Trust & Safety suppression triggers (gambling/drugs/graphic violence -> 1-20 views!)
 SHORTS_SENSITIVE_SUPPRESSION_TRIGGERS = (
     "yasa dışı bahis", "kumar", "bahis operasyonu", "uyuşturucu", "zehir tacir",
@@ -105,13 +139,49 @@ DEAD_HOURS_TR = {13, 14, 15, 22, 23}
 TRUSTED_TR_AGENCIES = ("trt", "ntv", "cnn", "anadolu", "aa", "habertürk", "haberturk", "sabah", "hürriyet", "milliyet", "sözcü")
 
 
+def _stem_turkish_token(word: str) -> str:
+    """Lightweight Turkish root stemmer so inflected forms (ücret/ücrete/ücreti, maaş/maaşı/maaşlarına) match as ONE topic."""
+    w = (word or "").strip()
+    if len(w) <= 5:
+        return w
+    for prefix, canonical in (
+        ("asgar", "asgari"),
+        ("ücret", "ücret"),
+        ("emekl", "emekli"),
+        ("maaş", "maaş"),
+        ("deprem", "deprem"),
+        ("altın", "altın"),
+        ("dolar", "dolar"),
+        ("galatasaray", "galatasaray"),
+        ("fenerbahç", "fenerbahçe"),
+        ("beşiktaş", "beşiktaş"),
+        ("trabzonspor", "trabzonspor"),
+        ("erdoğan", "erdoğan"),
+        ("kabine", "kabine"),
+        ("zamm", "zam"),
+    ):
+        if w.startswith(prefix):
+            return canonical
+    # Trim common Turkish inflectional length for 7+ char words so same-day duplicate topics collide cleanly
+    return w[:6] if len(w) >= 7 else w
+
+
+# Core 2-word topic signatures that should NEVER repeat twice on the same day
+SAME_DAY_CORE_TOPIC_PAIRS = (
+    {"asgari", "ücret"},
+    {"emekli", "maaş"},
+    {"gram", "altın"},
+    {"dolar", "kuru"},
+)
+
+
 def _extract_topic_tokens(text: str) -> set[str]:
     if not text:
         return set()
     low = text.replace("İ", "i").replace("I", "ı").lower()
     raw = re.findall(r"[a-zğüşöçı0-9]{3,}", low)
-    stop = {"son", "dakika", "gündemde", "haber", "yeni", "için", "ile", "olan", "göre", "neden", "nedir", "detaylar", "türkiye", "işte", "hakkında"}
-    return {w for w in raw if w not in stop}
+    stop = {"son", "dakika", "gündemde", "haber", "yeni", "için", "ile", "olan", "göre", "neden", "nedir", "detaylar", "türkiye", "işte", "hakkında", "açıklaması", "geldi", "oldu"}
+    return {_stem_turkish_token(w) for w in raw if w not in stop}
 
 
 def calculate_viral_shorts_score(
@@ -133,6 +203,8 @@ def calculate_viral_shorts_score(
         return 0, {"reason": "Türkçe olmayan içerik engellendi", "total": 0}
     if is_livestream_clickbait(f"{title} {article.focus_keyword or ''}"):
         return 0, {"reason": "Canlı İzle / Şifresiz yayın clickbait engellendi", "total": 0}
+    if is_seo_question_spam(title, article.summary or ""):
+        return 0, {"reason": "Boş SEO soru-spam şablonu engellendi", "total": 0}
 
     topic = article.trending_topic
     vol = int(getattr(topic, "search_volume", 0) or 0)
@@ -261,12 +333,15 @@ def calculate_viral_shorts_score(
             for prev_tokens in recent_uploaded_token_sets:
                 if not prev_tokens:
                     continue
-                overlap = len(art_tokens & prev_tokens)
-                union = len(art_tokens | prev_tokens)
+                norm_prev = {_stem_turkish_token(t) for t in prev_tokens}
+                shared_tokens = art_tokens & norm_prev
+                overlap = len(shared_tokens)
+                union = len(art_tokens | norm_prev)
                 jaccard = overlap / max(1, union)
-                if overlap >= 3 or jaccard >= 0.45:
-                    diversity_adj -= 28
-                    diversity_note = "Bugün benzer konu yüklendi (-28)"
+                same_core_pair = any(pair.issubset(shared_tokens) for pair in SAME_DAY_CORE_TOPIC_PAIRS)
+                if same_core_pair or overlap >= 3 or jaccard >= 0.40:
+                    diversity_adj -= 32
+                    diversity_note = "Bugün aynı konuda video yüklendi (-32)"
                     break
 
     raw_total = vol_pts + velocity_pts + category_pts + media_pts + fresh_pts + diversity_adj

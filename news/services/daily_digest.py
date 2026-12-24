@@ -34,6 +34,7 @@ from news.services.viral_selector import (
     _extract_topic_tokens,
     calculate_viral_shorts_score,
     is_livestream_clickbait,
+    is_seo_question_spam,
 )
 from news.services.youtube_shorts import (
     _clean_for_speech,
@@ -195,6 +196,8 @@ def select_top_stories_for_daily_digest(count: int = 5) -> list[NewsArticle]:
         if has_non_latin_script(title_s) or not is_strictly_turkish(title_s):
             continue
         if is_livestream_clickbait(f"{title_s} {art.focus_keyword or ''}"):
+            continue
+        if is_seo_question_spam(title_s, art.summary or ""):
             continue
         sc, _ = calculate_viral_shorts_score(art)
         if sc > 0:
