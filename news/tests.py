@@ -359,12 +359,38 @@ class TrendHaberTests(TestCase):
         self.assertIn("Türk lirası", spoken)
 
         # Shorts script must NEVER contain repetitive 'Google News Manşet verilerinde ... arama hacmi' filler
-        # AND must stay tightly paced inside the proven 27-32s golden sweet spot (~<=520 chars)!
-        script = build_youtube_short_script(self.article)
+        # AND must stay tightly paced inside the proven 27-32s golden sweet spot (~<=540 chars)!
+        script = build_youtube_short_script(self.article, use_ai=False)
         for sc in script:
             self.assertNotEqual(sc["tag"], "TREND ANALİZİ")
             self.assertNotIn("arama hacmi", sc["display_text"].lower())
+            self.assertNotIn("arama hacmi", sc["narration"].lower())
         self.assertLessEqual(sum(len(sc["narration"]) for sc in script), 540)
+
+        # Regression test for KAAN P1 (boilerplate timestamp + 3x duplicate headline + 'uz.' stub)
+        from news.services.youtube_shorts import _is_near_duplicate_sentence, _is_robot_or_truncated_sentence
+        self.assertTrue(_is_robot_or_truncated_sentence("Türkiye gündeminde kısa sürede 300B+ arama hacmine ulaşan haber"))
+        self.assertTrue(_is_robot_or_truncated_sentence("Kiev ve müttefikleri ateşkesin bayram dönemi boyunca uz."))
+        self.assertTrue(
+            _is_near_duplicate_sentence(
+                "Gök Vatan'da milli gurur: KAAN P1 ilk uçuşunu başarıyla gerçekleştirdi",
+                ["Gök Vatan’da milli gurur: KAAN P1 ilk uçuşunu başarıyla gerçekleştirdi"],
+            )
+        )
+        kaan_art = NewsArticle.objects.create(
+            category=self.categories["gundem"],
+            title="Son dakika... Gök Vatan’da milli gurur: KAAN P1 ilk uçuşunu başarıyla gerçekleştirdi",
+            summary="24.12.2026 - 17:23 | Son Güncellenme: 24.12.2026 - 17:23 . Türkiye gündeminde kısa sürede 300B+ arama hacmine ve %1000 artış oranına ulaşan KAAN P1.",
+            content_html="<p>Milli muharip uçak KAAN P1 prototipi ilk test uçuşunu başarıyla tamamladı.</p>",
+            key_points=["Gök Vatan'da milli gurur: KAAN P1 ilk uçuşunu başarıyla gerçekleştirdi"],
+            focus_keyword="kaan p1",
+            is_breaking=True,
+            is_published=True,
+        )
+        kaan_script = build_youtube_short_script(kaan_art, use_ai=False)
+        for sc in kaan_script:
+            self.assertNotIn("arama hacmi", sc["narration"].lower())
+            self.assertNotIn("güncellenme", sc["narration"].lower())
 
         # Data-driven viral selector must rank proven winners (F-35/S-400, Emekli Maaşı) far above low-CTR routine tech
         from news.services.viral_selector import calculate_viral_shorts_score

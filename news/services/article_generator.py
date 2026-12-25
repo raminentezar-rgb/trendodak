@@ -232,34 +232,37 @@ def build_smart_hybrid_turkish_article(topic: TrendingTopic, context: dict) -> d
 
     title = clean_editorial_turkish_headline(title)[:300]
 
-    # 2. Construct Lead / Spot Summary
+    # 2. Construct Clean Editorial Lead / Spot Summary (NO robotic 'arama hacmine ulaşan' boilerplate!)
+    def _clean_lead_text(raw: str) -> str:
+        s = clean_sentence(raw)
+        s = re.sub(
+            r"\d{1,2}\.\d{2}\.\d{4}\s*[-–|]?\s*\d{1,2}:\d{2}\s*(\|\s*Son\s+Güncellenme\s*:\s*\d{1,2}\.\d{2}\.\d{4}\s*[-–]?\s*\d{1,2}:\d{2})?\.?",
+            " ",
+            s,
+            flags=re.IGNORECASE,
+        )
+        return re.sub(r"\s+", " ", s).strip()
+
     snippets = [
-        clean_sentence(n.get("snippet", ""))
+        _clean_lead_text(n.get("snippet", ""))
         for n in news_items
-        if n.get("snippet") and len(clean_sentence(n.get("snippet", ""))) > 55
+        if n.get("snippet") and len(_clean_lead_text(n.get("snippet", ""))) > 55
     ]
 
-    if snippets:
-        lead_core = snippets[0].rstrip(".")
+    if paragraphs:
+        p0 = _clean_lead_text(paragraphs[0])
+        p1 = _clean_lead_text(paragraphs[1]) if len(paragraphs) > 1 else ""
+        summary = f"{p0} {p1}".strip()[:460] if p1 and len(p0) < 180 else p0[:460]
+    elif snippets:
+        lead_core = snippets[0].rstrip(". ")
         if lead_core.endswith("..."):
             lead_core = lead_core[:-3].strip()
-        summary = (
-            f"{lead_core}. Türkiye gündeminde kısa sürede {topic.search_volume_display} arama hacmine ve "
-            f"%{topic.growth_rate} artış oranına ulaşan '{kw_display}' başlığıyla ilgili son dakika gelişmeleri ve "
-            f"en çok merak edilen detayları derledik."
-        )
-    elif paragraphs:
-        summary = (
-            f"{paragraphs[0]} Google Trends Türkiye verilerine göre {topic.search_volume_display} arama hacmini aşan "
-            f"{kw_display} gündemine dair tüm ayrıntılar haberimizde."
-        )
+        second = snippets[1] if len(snippets) > 1 else ""
+        summary = f"{lead_core}. {second}".strip()[:460] if second else f"{lead_core}."
     else:
-        rel_preview = ", ".join([f"'{capitalize_turkish(r)}'" for r in top_related[:3]])
-        rel_clause = f" Özellikle {rel_preview} sorgularıyla" if rel_preview else ""
         summary = (
-            f"Türkiye'de günün en çok aranan konuları arasına giren {kw_display},{rel_clause} "
-            f"Google Trends'te {topic.search_volume_display} arama barajını aşarak gündemin ilk sıralarına yerleşti. "
-            f"İşte {kw_display} hakkında yaşanan son gelişmeler ve resmi detaylar."
+            f"{cat_name} gündeminde öne çıkan {kw_display} gelişmesine dair son dakika açıklamaları ve "
+            f"resmi detaylar haberimizde."
         )
 
     # 3. Extract Key Points (Öne Çıkan Başlıklar)

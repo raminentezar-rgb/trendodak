@@ -1,5 +1,6 @@
 import asyncio
 from io import BytesIO
+import json
 import os
 from pathlib import Path
 import re
@@ -283,113 +284,274 @@ def _build_topic_comment_cta(article) -> tuple[str, str]:
     )
 
 
-def build_youtube_short_script(article) -> list[dict]:
+_ROBOT_BOILERPLATE_RE = re.compile(
+    r"(arama\s+hacmi|google\s+trends|artış\s+oranına\s+ulaşan|son\s+güncellenme|"
+    r"merak\s+edilen\s+detayları\s+derledik|en\s+yoğun\s+ilgi\s+gösterdiği|"
+    r"gündemin\s+üst\s+sıralarına|arama\s+barajını\s+aşarak|"
+    r"\b\d{1,2}\.\d{2}\.\d{4}\s*[-|]\s*\d{1,2}:\d{2})",
+    re.IGNORECASE,
+)
+
+# Valid short Turkish words that can legitimately end a sentence (do NOT treat as truncated stubs!)
+_VALID_SHORT_TR_ENDINGS = {
+    "var", "yok", "bir", "çok", "az", "son", "ilk", "yıl", "gün", "ay", "tl",
+    "mı", "mi", "mu", "mü", "da", "de", "ne", "bu", "şu", "o", "en", "ve",
+    "ile", "için", "gibi", "daha", "yeni", "eski", "net", "tam", "kır", "kar",
+    "sel", "maç", "gol", "tur", "kur", "zam", "faiz", "ek", "su", "iş", "el",
+}
+
+
+def _strip_scraped_timestamps(text: str) -> str:
+    if not text:
+        return ""
+    s = re.sub(
+        r"\d{1,2}\.\d{2}\.\d{4}\s*[-–|]?\s*\d{1,2}:\d{2}\s*(\|\s*Son\s+Güncellenme\s*:\s*\d{1,2}\.\d{2}\.\d{4}\s*[-–]?\s*\d{1,2}:\d{2})?\.?",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _is_robot_or_truncated_sentence(text: str) -> bool:
+    """Rejects SEO trend boilerplate ('arama hacmine ulaşan...') and mid-word truncated RSS stubs ('uz.', 'op.')."""
+    s = (text or "").strip()
+    if not s or len(s) < 22:
+        return True
+    if _ROBOT_BOILERPLATE_RE.search(s):
+        return True
+    if s.endswith("...") or s.endswith("…"):
+        return True
+    # Catch cut-off 1-3 letter trailing word stubs caused by truncated RSS snippets (e.g. "...boyunca uz.", "...op.")
+    m_end = re.search(r"\b([a-zA-ZğüşöçıİĞÜŞÖÇ]{1,3})\.$", s)
+    if m_end:
+        last_w = m_end.group(1).replace("İ", "i").replace("I", "ı").lower()
+        if last_w not in _VALID_SHORT_TR_ENDINGS:
+            return True
+    return False
+
+
+def _sentence_token_set(text: str) -> set[str]:
+    norm = (text or "").replace("’", "'").replace("‘", "'").replace("İ", "i").replace("I", "ı").lower()
+    norm = re.sub(r"'[a-zğüşöçı]+", "", norm)
+    return {w for w in re.findall(r"[a-zğüşöçı0-9]{3,}", norm) if w not in {"son", "dakika", "flaş", "gelişme", "haber", "türkiye", "için", "ile", "bir"}}
+
+
+def _is_near_duplicate_sentence(candidate: str, existing_texts: list[str]) -> bool:
+    """Prevents repeating the same headline 2-3 times with minor punctuation/apostrophe differences (fixes KAAN P1 bug!)."""
+    c_toks = _sentence_token_set(candidate)
+    if not c_toks:
+        return True
+    for ex in existing_texts:
+        e_toks = _sentence_token_set(ex)
+        if not e_toks:
+            continue
+        overlap = len(c_toks & e_toks)
+        ratio = overlap / max(1, min(len(c_toks), len(e_toks)))
+        if ratio >= 0.55 or (overlap >= 4 and overlap / max(1, len(c_toks)) >= 0.50):
+            return True
+    return False
+
+
+def _generate_gemini_short_script(
+    article,
+    title_clean: str,
+    clean_facts: list[str],
+    api_key: str,
+) -> list[dict] | None:
+    """
+    Uses Gemini 3.5 Flash Lite (~1.2s, FREE tier) to write 3 ultra-punchy, ZERO-repetition,
+    ZERO-boilerplate, complete-sentence Turkish TV Shorts scenes strictly grounded in the article!
+    """
+    key = (api_key or "").strip()
+    if not key or len(key) < 20:
+        return None
+
+    cat_name = article.category.name if article.category else "Gündem"
+    payload = {
+        "headline": title_clean,
+        "category": cat_name,
+        "facts": clean_facts[:5],
+    }
+    prompt = (
+        "Sen Türkiye'nin en yüksek izlenen YouTube Shorts haber spikeri ve editörüsün. "
+        "Aşağıdaki haber için toplam 22-26 saniye sürecek (toplam 300-360 karakter), TAM 3 farklı sahneden oluşan, "
+        "%100 doğal İstanbul Türkçesiyle haber metni yaz.\n"
+        "KESİN KURALLAR:\n"
+        "1) ASLA 'arama hacmine ulaşan', 'Google Trends', 'son güncellenme' gibi robotik ifadeler kullanma!\n"
+        "2) ASLA aynı başlığı veya cümleyi 2. veya 3. sahnede tekrar etme! Her sahne YENİ bir bilgi versin.\n"
+        "3) Her cümle eksiksiz, tam ve akıcı bitsin; asla yarım kelime veya üç nokta (...) bırakma.\n"
+        "4) Sadece verilen gerçek bilgilere sadık kal; uydurma detay ekleme.\n"
+        "5) 1. sahne 'Son dakika!' veya çarpıcı bir girişle başlasın (90-120 karakter). "
+        "2. sahne olayın ana detayını anlatsın (100-125 karakter). "
+        "3. sahne etkisini veya kritik ayrıntıyı versin (95-120 karakter).\n"
+        "SADECE geçerli JSON döndür:\n"
+        '{"scenes": ['
+        '{"tag": "SON DAKİKA", "text": "..."}, '
+        '{"tag": "HABERİN DETAYI", "text": "..."}, '
+        '{"tag": "ÖNE ÇIKAN BİLGİ", "text": "..."}'
+        "]}\n\n"
+        f"HABER VERİLERİ:\n{json.dumps(payload, ensure_ascii=False)}"
+    )
+    headers = {"Content-Type": "application/json", "x-goog-api-key": key}
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json"},
+    }
+    for model_name in ("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"):
+        try:
+            resp = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+                headers=headers,
+                json=body,
+                timeout=18,
+            )
+            if resp.status_code != 200:
+                continue
+            parts = resp.json()["candidates"][0]["content"]["parts"]
+            txt_out = next(
+                (p["text"] for p in parts if isinstance(p, dict) and not p.get("thought") and p.get("text")),
+                parts[-1].get("text", ""),
+            )
+            parsed = json.loads(txt_out)
+            raw_scenes = parsed.get("scenes") or []
+            if not isinstance(raw_scenes, list) or len(raw_scenes) < 3:
+                continue
+
+            motions = ["zoom_in", "pan_right", "zoom_out"]
+            default_tags = ["SON DAKİKA", "HABERİN DETAYI", "ÖNE ÇIKAN BİLGİ"]
+            out_scenes = []
+            seen_texts: list[str] = []
+            for idx, item in enumerate(raw_scenes[:3]):
+                t_raw = strip_non_latin_fragments(ensure_turkish_text(_clean_for_speech(str(item.get("text", "")))))
+                if (
+                    not t_raw
+                    or not is_strictly_turkish(t_raw)
+                    or _is_robot_or_truncated_sentence(t_raw)
+                    or _is_near_duplicate_sentence(t_raw, seen_texts)
+                ):
+                    out_scenes = []
+                    break
+                seen_texts.append(t_raw)
+                tag_lbl = strip_non_latin_fragments(str(item.get("tag") or default_tags[idx]))[:22].upper()
+                out_scenes.append(
+                    {
+                        "tag": tag_lbl or default_tags[idx],
+                        "display_text": t_raw[:140],
+                        "narration": t_raw[:145],
+                        "motion": motions[idx],
+                    }
+                )
+            if len(out_scenes) == 3:
+                return out_scenes
+        except Exception:
+            continue
+    return None
+
+
+def build_youtube_short_script(article, use_ai: bool = True) -> list[dict]:
     """
     Builds a high-retention, fast-paced 4-scene 100% PURE TURKISH broadcast TV news script
-    strictly calibrated to @trendodaktr's proven 27-32s Shorts golden sweet spot
-    (912 avg views at 26-35s vs 436 avg views at 36-45s — 2.1x higher retention!).
+    strictly calibrated to @trendodaktr's proven 27-32s Shorts golden sweet spot:
+    - Tier 1: Gemini 3.5 Flash Lite rewrites 3 unique, non-repetitive, complete-sentence Turkish scenes
+    - Tier 2: Hardened fallback that strips ALL 'arama hacmine ulaşan' / timestamp boilerplate,
+              rejects truncated RSS stubs ('uz.'), and blocks near-duplicate headline repeats!
     """
-    title_clean = clean_editorial_turkish_headline(ensure_turkish_text(_clean_for_speech(article.title)))
-    summary_tr = ensure_turkish_text(_clean_for_speech(article.summary))
-    summary_chunks = _split_sentences_chunk(summary_tr, max_chars=125)
-    cat_name = article.category.name if article.category else "Gündem"
+    title_clean = clean_editorial_turkish_headline(ensure_turkish_text(_clean_for_speech(_strip_scraped_timestamps(article.title))))
+    summary_raw = _strip_scraped_timestamps(article.summary or "")
+    summary_tr = ensure_turkish_text(_clean_for_speech(summary_raw))
 
-    scenes = []
+    # Collect ONLY genuine, non-boilerplate, non-truncated journalistic sentences from summary + body + key_points
+    raw_fact_pool: list[str] = []
+    for cand in _split_sentences_chunk(summary_tr, max_chars=165):
+        if not _is_robot_or_truncated_sentence(cand) and is_strictly_turkish(cand):
+            raw_fact_pool.append(cand)
 
-    # Scene 1: Instant Breaking Hook (~7-8s, grabs attention in first 0.2s!)
-    hook_prefix = "Son dakika!" if article.is_breaking else "Flaş gelişme!"
-    hook_narration = f"{hook_prefix} {title_clean[:115]}"
-    hook_card = summary_chunks[0] if summary_chunks else title_clean[:125]
-    scenes.append(
-        {
-            "tag": "SON DAKİKA" if article.is_breaking else "GÜNDEM FLAŞ",
-            "display_text": hook_card,
-            "narration": hook_narration,
-            "motion": "zoom_in",
-        }
-    )
-
-    used_prefixes = {title_clean[:28].lower(), (hook_card[:28].lower() if hook_card else "")}
-
-    # Scene 2: Crisp Lead / Spot Sentence (~8s)
-    if len(summary_chunks) >= 2 and summary_chunks[1][:28].lower() not in used_prefixes:
-        scenes.append(
-            {
-                "tag": "HABERİN DETAYI",
-                "display_text": summary_chunks[1],
-                "narration": summary_chunks[1],
-                "motion": "pan_right",
-            }
-        )
-        used_prefixes.add(summary_chunks[1][:28].lower())
-    elif summary_chunks and summary_chunks[0][:28].lower() != title_clean[:28].lower():
-        scenes.append(
-            {
-                "tag": "HABERİN DETAYI",
-                "display_text": summary_chunks[0],
-                "narration": summary_chunks[0],
-                "motion": "pan_right",
-            }
-        )
-
-    # Scene 3: Best single factual detail from key_points or body (~8s — keeps total right at 28-32s!)
-    extra_details = []
-    if article.key_points and isinstance(article.key_points, list):
-        for kp in article.key_points:
-            kp_clean = clean_editorial_turkish_headline(ensure_turkish_text(_clean_for_speech(str(kp))))
-            low_k = kp_clean.lower()
-            if (
-                kp_clean
-                and len(kp_clean) > 25
-                and is_strictly_turkish(kp_clean)
-                and "google trends" not in low_k
-                and "arama hacmi" not in low_k
-                and kp_clean[:28].lower() not in used_prefixes
-            ):
-                chunk = _split_sentences_chunk(kp_clean, max_chars=125)[0]
-                extra_details.append(chunk)
-                used_prefixes.add(chunk[:28].lower())
-                if len(extra_details) >= 2:
-                    break
-
-    if len(extra_details) < 2 and article.content_html:
+    if article.content_html:
         soup = BeautifulSoup(article.content_html, "html.parser")
         for p in soup.find_all("p"):
-            pt = ensure_turkish_text(_clean_for_speech(p.get_text(" ", strip=True)))
-            low_p = pt.lower()
-            if (
-                len(pt) > 55
-                and is_strictly_turkish(pt)
-                and "google trends" not in low_p
-                and "arama hacmine" not in low_p
-                and "en yoğun ilgi gösterdiği" not in low_p
-                and pt[:28].lower() not in used_prefixes
-            ):
-                chunk = _split_sentences_chunk(pt, max_chars=125)[0]
-                extra_details.append(chunk)
-                used_prefixes.add(chunk[:28].lower())
-                if len(extra_details) >= 2:
-                    break
+            pt = ensure_turkish_text(_clean_for_speech(_strip_scraped_timestamps(p.get_text(" ", strip=True))))
+            for sent in _split_sentences_chunk(pt, max_chars=165):
+                if not _is_robot_or_truncated_sentence(sent) and is_strictly_turkish(sent):
+                    raw_fact_pool.append(sent)
+            if len(raw_fact_pool) >= 8:
+                break
 
-    # Dynamically target 420-495 spoken chars (~28-32s golden sweet spot!):
-    # Add a 2nd factual detail scene if script so far is still short (< 390 chars including CTA)
-    base_chars = sum(len(sc["narration"]) for sc in scenes) + 80
-    detail_tags = [("ÖNE ÇIKAN BİLGİ", "zoom_out"), ("KRİTİK AYRINTI", "pan_left")]
-    added_details = 0
-    for d_txt in extra_details[:2]:
-        if added_details == 1 and base_chars >= 400:
+    if article.key_points and isinstance(article.key_points, list):
+        for kp in article.key_points:
+            kp_clean = clean_editorial_turkish_headline(ensure_turkish_text(_clean_for_speech(_strip_scraped_timestamps(str(kp)))))
+            for sent in _split_sentences_chunk(kp_clean, max_chars=155):
+                if not _is_robot_or_truncated_sentence(sent) and is_strictly_turkish(sent):
+                    raw_fact_pool.append(sent)
+
+    # Deduplicate fact pool using token-overlap similarity (eliminates KAAN P1 3x headline repeat!)
+    unique_facts: list[str] = []
+    for f_txt in raw_fact_pool:
+        if not _is_near_duplicate_sentence(f_txt, [title_clean] + unique_facts):
+            unique_facts.append(f_txt)
+        if len(unique_facts) >= 5:
             break
-        t_lbl, mot = detail_tags[added_details]
+
+    scenes: list[dict] = []
+    if use_ai:
+        try:
+            gem_key = (SiteSetting.get_solo().gemini_api_key or "").strip()
+            if gem_key:
+                ai_scenes = _generate_gemini_short_script(article, title_clean, unique_facts, gem_key)
+                if ai_scenes:
+                    scenes = ai_scenes
+        except Exception:
+            pass
+
+    if not scenes:
+        # Hardened deterministic fallback (ZERO 'arama hacmine', ZERO duplicates, ZERO 'uz.' stubs!)
+        hook_prefix = "Son dakika!" if article.is_breaking else "Flaş gelişme!"
+        hook_narration = f"{hook_prefix} {title_clean[:120]}"
+        hook_card = unique_facts[0][:130] if unique_facts else title_clean[:130]
         scenes.append(
             {
-                "tag": t_lbl,
-                "display_text": d_txt,
-                "narration": d_txt,
-                "motion": mot,
+                "tag": "SON DAKİKA" if article.is_breaking else "GÜNDEM FLAŞ",
+                "display_text": hook_card,
+                "narration": hook_narration,
+                "motion": "zoom_in",
             }
         )
-        base_chars += len(d_txt)
-        added_details += 1
+        seen_for_fallback = [title_clean]
+
+        slot_specs = [
+            ("HABERİN DETAYI", "pan_right"),
+            ("ÖNE ÇIKAN BİLGİ", "zoom_out"),
+        ]
+        for idx_f, fact_s in enumerate(unique_facts[:2]):
+            if _is_near_duplicate_sentence(fact_s, seen_for_fallback):
+                continue
+            tag_lbl, mot = slot_specs[min(idx_f, len(slot_specs) - 1)]
+            clean_c = _split_sentences_chunk(fact_s, max_chars=130)[0]
+            if clean_c.endswith("..."):
+                # Keep full sentence cleanly without abrupt '...'
+                clean_c = clean_c[:-3].rstrip(",;:- ") + "."
+            scenes.append(
+                {
+                    "tag": tag_lbl,
+                    "display_text": clean_c,
+                    "narration": clean_c,
+                    "motion": mot,
+                }
+            )
+            seen_for_fallback.append(clean_c)
+
+        # If source article had very thin body text, add one clean editorial context line (never repeating headline!)
+        if len(scenes) < 3:
+            cat_name = article.category.name if article.category else "Türkiye"
+            ctx_line = f"{cat_name} gündemine damga vuran bu gelişmeyle ilgili resmi açıklamalar ve yeni ayrıntılar yakından takip ediliyor."
+            scenes.append(
+                {
+                    "tag": "HABERİN DETAYI",
+                    "display_text": ctx_line,
+                    "narration": ctx_line,
+                    "motion": "pan_right",
+                }
+            )
 
     # Final Scene: Topic-specific comment-trigger question (~4.2s -> boosts comments + loops cleanly!)
     cta_display, cta_narr = _build_topic_comment_cta(article)
